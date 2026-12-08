@@ -1,5 +1,6 @@
 import { loadConfig } from './config';
 import { connect } from './db/client';
+import { startHousekeeping } from './db/housekeeping';
 import { runMigrations } from './db/migrate';
 import { buildApp } from './app';
 import { createMailer } from './modules/auth/mailer';
@@ -31,7 +32,10 @@ const app = await buildApp(
   { logger },
 );
 
+const stopHousekeeping = startHousekeeping(db.db, bootLog);
+
 const shutdown = async () => {
+  stopHousekeeping();
   await app.close();
   await db.close();
   process.exit(0);

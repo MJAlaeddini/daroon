@@ -46,7 +46,7 @@ The interface layer is typed loosely for now (`strict: false`) because it came s
 src/
   config.ts          All settings from env, validated with zod
   app.ts             Builds the app from injected dependencies (tests swap in fakes)
-  db/                Drizzle schema, connection, migrations
+  db/                Drizzle schema, connection, migrations; housekeeping.ts removes expired sessions and login codes
   plugins/           Session (cookie + hash in the database), CSRF
   lib/               Errors, crypto, validation
   modules/

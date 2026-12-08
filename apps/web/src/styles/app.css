@@ -2120,7 +2120,7 @@ button.hw[aria-expanded='true'] {
 .r-acts .quiet {
   min-height: 44px;
 }
-@media (min-width: 700px) {
+@media (min-width: 1000px) {
   .r-body {
     justify-items: start;
     text-align: start;
@@ -2132,6 +2132,8 @@ button.hw[aria-expanded='true'] {
   .r-body .private {
     justify-content: flex-start;
   }
+}
+@media (min-width: 700px) {
   .r-grid[data-step] .anchor-reflect {
     width: min(40vw, 460px, 62vh);
   }
@@ -4699,17 +4701,20 @@ body[data-flow='1'] .navfade {
   .p-range {
     order: 1;
   }
-  .p-months {
+  .p-ins {
     order: 2;
   }
-  .p-grid > .card:not(.wide) {
+  .p-months {
     order: 3;
+  }
+  .p-grid > .card:not(.wide) {
+    order: 4;
   }
   .p-grid:not(:has(.p-stories)) .p-sec.wide.p-range {
     grid-column: 1/-1;
   }
   .p-grid .p-empty {
-    order: 4;
+    order: 5;
   }
   .p-sec.wide {
     grid-column: 1/-1;
@@ -4732,6 +4737,9 @@ body[data-flow='1'] .navfade {
     border-radius: 24px;
     max-height: min(84vh, 820px);
     padding-block-end: 18px;
+  }
+  .sheet .grab {
+    display: none;
   }
   .ctxs {
     grid-template-columns: repeat(4, minmax(0, 1fr));

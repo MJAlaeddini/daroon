@@ -60,6 +60,11 @@ for (const size of SIZES) {
       await check('reflect');
       await move('reflect→save', () => page.click('[data-act=save]'), 2600);
       await move('done→today', () => page.click('[data-act=doneClose]'));
+      // with an API to answer, the first check-in is followed by the offer to keep the traces; it is closed here
+      if (await page.evaluate('__daroon.S.sheet')) {
+        await page.keyboard.press('Escape');
+        await settle(page, 700);
+      }
       await move('tab today→archive', () => page.click(`${nav} [data-go=archive]`));
       await check('archive week');
       await page.click('[data-act=mode][data-m=month]');
