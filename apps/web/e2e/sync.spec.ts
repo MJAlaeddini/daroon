@@ -1,35 +1,30 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { OUTBOX } from '../playwright.config';
 import { open, settle } from './helpers';
 
-/** Reads the newest login code the API wrote to its outbox for this address. */
-function codeFor(email: string): string {
-  const files = readdirSync(OUTBOX)
-    .filter((f) => f.endsWith(`-${email}.json`))
-    .sort();
-  return JSON.parse(readFileSync(path.join(OUTBOX, files[files.length - 1]), 'utf8')).code;
-}
-async function signIn(page: Page, email: string, name = '') {
-  await page.click('.login-acts [data-act=loginEmail]');
+/** Signs up (with a Persian display name) or signs in with a username and password, from the welcome page. */
+async function enter(page: Page, user: string, password: string, name = '') {
+  await page.click('.login-acts [data-act=loginPassword]');
   await settle(page, 600);
-  await page.fill('#loginEmailInput', email);
-  await page.click('[data-form=loginEmail] .primary');
-  await expect(page.locator('#loginCode')).toBeVisible();
-  await page.fill('#loginCode', codeFor(email));
-  if (name) await page.fill('#loginName', name);
-  await page.click('[data-form=loginCode] .primary');
+  if (name) {
+    await page.click('.auth-more [data-act=loginSignup]');
+    await settle(page, 300);
+    await page.fill('#loginName', name);
+  }
+  await page.fill('#loginUser', user);
+  await page.fill('#loginPw', password);
+  await page.click('[data-form=loginPassword] .primary');
+  await expect.poll(() => page.evaluate('__daroon.DB.account?.username ?? null'), { timeout: 15_000 }).toBe(user);
   await expect.poll(() => page.evaluate('__daroon.S.view')).toBe('today');
 }
 
 test('an entry travels between two devices without its note, and so does its deletion', async ({ browser }) => {
-  const email = `e2e-${Date.now()}@example.com`;
+  const user = `e2e_${Date.now().toString(36)}`,
+    password = 'a quiet river 7';
   const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   const tablet = await (await browser.newContext({ viewport: { width: 1024, height: 768 } })).newPage();
 
   await open(phone);
-  await signIn(phone, email, 'سارا');
+  await enter(phone, user, password, 'سارا');
   await phone.click('[data-act=startA]');
   await settle(phone, 1300);
   await phone.click('.word[data-key="امید"]');
@@ -51,7 +46,7 @@ test('an entry travels between two devices without its note, and so does its del
     .toBe(1);
 
   await open(tablet);
-  await signIn(tablet, email);
+  await enter(tablet, user, password);
   await expect
     .poll(() => tablet.evaluate('__daroon.DB.entries.filter(e => !e.demo && !e.deletedAt).length'), { timeout: 15_000 })
     .toBe(1);

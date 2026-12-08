@@ -10,7 +10,10 @@ export interface Database {
 }
 
 export function connect(url: string): Database {
-  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  const pool = new pg.Pool({ connectionString: url, max: 10, idleTimeoutMillis: 30_000 });
+  // an idle connection the database dropped (a restart, a network blip) must not take the whole API down with it;
+  // the pool replaces it on the next query
+  pool.on('error', (err) => console.warn('database connection lost', String(err)));
   const db = drizzle(pool, { schema });
   return { db, pool, close: () => pool.end() };
 }
