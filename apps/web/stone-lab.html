@@ -1,0 +1,319 @@
+<title>سنگ‌ها در ترکیب</title>
+<meta
+  name="claude:search"
+  content="A review page for the emotion stones of a Persian journaling app. Two live animated stones sit side by side, today's way of mixing chosen feelings and a new relational way, with a picker for up to three feelings and preset combinations. Below are the mixing rules and the twelve single stones, each with a definition of its feeling. Dark night ground with glowing glass forms."
+/>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<meta name="robots" content="noindex" />
+<style>
+  /* VOICE everyday: a calm studio review of twelve glass stones
+   IDEA a jeweller's tray: the same gems under two lights, side by side
+   PICTURE the two live stones, large, at the top
+   COLOUR night ink #110e18, ink #eee8f4, lavender #bba8e6, each feeling's own colour on its chip
+   TYPE Estedad (the app's own face) for everything
+   LAYOUT laptop: two stones across the top, reading and picker under them; phone: stones stacked small side by side */
+  @font-face {
+    font-family: Estedad;
+    src: url(./fonts/estedad-arabic.woff2) format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+  }
+  :root {
+    color-scheme: dark;
+    --bg: #110e18;
+    --panel: #191423;
+    --line: rgba(238, 232, 244, 0.12);
+    --ink: #eee8f4;
+    --ink2: #c3b9d1;
+    --ink3: #a59bb5;
+    --acc: #bba8e6;
+  }
+  * {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font:
+      16px/1.75 Estedad,
+      Vazirmatn,
+      Tahoma,
+      sans-serif;
+    direction: rtl;
+    overflow-x: clip;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--acc);
+    outline-offset: 3px;
+  }
+  .band {
+    padding-block: clamp(22px, 3.5vw, 48px);
+    padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px));
+    padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px));
+    max-width: 1320px;
+    margin-inline: auto;
+  }
+  .head {
+    padding-bottom: 6px;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(30px, 4.4vw, 46px);
+    line-height: 1.3;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .lead {
+    margin: 6px 0 0;
+    color: var(--ink2);
+    max-width: 60ch;
+  }
+  h2 {
+    margin: 0 0 14px;
+    font-size: clamp(21px, 2.4vw, 27px);
+    font-weight: 800;
+    line-height: 1.4;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(10px, 2vw, 24px);
+  }
+  .pane {
+    margin: 0;
+    border-radius: 28px;
+    overflow: hidden;
+    background: radial-gradient(70% 60% at 50% 45%, #231b33, #141019 70%);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  body[data-ground='light'] .pane {
+    background: radial-gradient(70% 60% at 50% 45%, #ffffff, #f3f0f6 70%);
+  }
+  .cv {
+    position: relative;
+    aspect-ratio: 1;
+  }
+  .cv canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  figcaption {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 0 20px 16px;
+  }
+  body[data-ground='light'] figcaption {
+    color: #221b2c;
+  }
+  figcaption b {
+    font-size: 17px;
+  }
+  figcaption span {
+    font-size: 13.5px;
+    color: var(--ink3);
+  }
+  body[data-ground='light'] figcaption span {
+    color: #6c6377;
+  }
+  .reading {
+    margin-top: 16px;
+    padding: 16px 20px;
+    border-radius: 20px;
+    background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--line);
+    min-height: 96px;
+  }
+  .reading p {
+    margin: 0;
+  }
+  .reading ul {
+    margin: 6px 0 0;
+    padding: 0 20px 0 0;
+  }
+  .reading li {
+    color: var(--ink2);
+  }
+  .reading b {
+    color: var(--ink);
+  }
+  .controls {
+    display: grid;
+    gap: 14px;
+    margin-top: 16px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: inset 0 0 0 1px var(--line);
+    font-size: 15.5px;
+    font-weight: 600;
+    color: color-mix(in oklab, var(--c) 50%, #eee8f4);
+  }
+  .chip[aria-pressed='true'] {
+    background: color-mix(in oklab, var(--c) 26%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--c);
+    color: #fff;
+    font-weight: 800;
+  }
+  .chip:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px;
+  }
+  .preset {
+    display: grid;
+    gap: 2px;
+    text-align: right;
+    padding: 10px 14px;
+    border-radius: 16px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.03);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .preset b {
+    font-size: 14.5px;
+  }
+  .preset span {
+    font-size: 13px;
+    color: var(--ink3);
+  }
+  .preset[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 1.5px var(--acc);
+    background: rgba(187, 168, 230, 0.1);
+  }
+  .tools {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ghost {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 999px;
+    border: 0;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--line);
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink2);
+  }
+  .ghost[aria-pressed='true'] {
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1.5px var(--acc);
+  }
+  .rule-list {
+    margin: 0;
+    padding: 0 22px 0 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px 28px;
+  }
+  .rule-list li {
+    color: var(--ink2);
+  }
+  .rule-list b {
+    color: var(--ink);
+  }
+  .note {
+    margin: 14px 0 0;
+    color: var(--ink3);
+    font-size: 14.5px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+  }
+  .one {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+    padding: 12px 14px 12px 12px;
+    border-radius: 22px;
+    background: var(--panel);
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  body[data-ground='light'] .one-pic {
+    background: #f6f3f8;
+  }
+  .one-pic {
+    padding: 0;
+    border: 0;
+    border-radius: 18px;
+    background: #141019;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+  }
+  .one-pic img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .one h3 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 800;
+    color: color-mix(in oklab, var(--c) 55%, #eee8f4);
+  }
+  .one .is {
+    margin: 2px 0 0;
+    font-size: 14.5px;
+    line-height: 1.7;
+  }
+  .one .how {
+    margin: 6px 0 0;
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--ink3);
+  }
+  .foot p {
+    margin: 0;
+    color: var(--ink3);
+    font-size: 14px;
+  }
+  @media (max-width: 600px) {
+    .pane {
+      border-radius: 20px;
+    }
+    figcaption {
+      padding: 0 12px 12px;
+    }
+    figcaption span {
+      display: none;
+    }
+    .one {
+      grid-template-columns: 96px minmax(0, 1fr);
+    }
+    .presets {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
+<div id="app"></div>
+<script type="module" src="./src/stone/lab.ts"></script>

@@ -2,7 +2,7 @@
  * Premultiplied output, so it sits on a dark ground as light and on a light ground as tinted glass. */
 import { ART, artImage, OUTLINE_BINS } from './art';
 import type { Frame } from './compose';
-import { STONE_FS, STONE_VS } from './glsl';
+import { stoneFS, STONE_VS, type MixMode } from './glsl';
 import { EMOTION_IDS, type EmotionId } from './presets';
 
 export type Theme = 'dark' | 'light';
@@ -31,7 +31,7 @@ export class GLStoneRenderer implements StoneRenderer {
   private outlineTex: WebGLTexture;
   lost = false;
 
-  constructor(canvas: HTMLCanvasElement, preserve = false) {
+  constructor(canvas: HTMLCanvasElement, preserve = false, mix: MixMode = 0) {
     this.canvas = canvas;
     const gl = canvas.getContext('webgl2', {
       alpha: true,
@@ -42,9 +42,23 @@ export class GLStoneRenderer implements StoneRenderer {
     });
     if (!gl) throw new Error('webgl2 unavailable');
     this.gl = gl;
-    this.prog = program(gl, STONE_VS, STONE_FS);
+    this.prog = program(gl, STONE_VS, stoneFS(mix));
     gl.useProgram(this.prog);
-    for (const n of ['uRes', 'uZoom', 'uOutline', 'uRows', 'uN', 'uA', 'uB', 'uM0', 'uM1', 'uM2', 'uWobble', 'uDark'])
+    for (const n of [
+      'uRes',
+      'uZoom',
+      'uOutline',
+      'uRows',
+      'uN',
+      'uA',
+      'uB',
+      'uC',
+      'uM0',
+      'uM1',
+      'uM2',
+      'uWobble',
+      'uDark',
+    ])
       this.u[n] = gl.getUniformLocation(this.prog, n);
     for (let i = 0; i < 6; i++) gl.uniform1i(gl.getUniformLocation(this.prog, `uT${i}`), i);
     gl.uniform1i(this.u.uOutline, 6);
@@ -119,6 +133,7 @@ export class GLStoneRenderer implements StoneRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.outlineTex);
     const A = new Float32Array(24),
       B = new Float32Array(24),
+      C = new Float32Array(24),
       M0 = new Float32Array(24),
       M1 = new Float32Array(24),
       M2 = new Float32Array(24);
@@ -126,6 +141,7 @@ export class GLStoneRenderer implements StoneRenderer {
       const m = s.moves;
       A.set([s.w, s.band, s.turn, s.row], i * 4);
       B.set([s.center[0], s.center[1], s.desat, 0], i * 4);
+      C.set([s.off[0], s.off[1], s.tension, s.contain], i * 4);
       M0.set([m.scale, m.inner, m.swirl, m.counter], i * 4);
       M1.set([m.rise, m.sway, m.swayPh, m.ripple], i * 4);
       M2.set([m.ripplePh, m.tremor, m.tremorPh, m.glow], i * 4);
@@ -136,6 +152,7 @@ export class GLStoneRenderer implements StoneRenderer {
     gl.uniform1i(u.uN, fr.slots.length);
     gl.uniform4fv(u.uA, A);
     gl.uniform4fv(u.uB, B);
+    gl.uniform4fv(u.uC, C);
     gl.uniform4fv(u.uM0, M0);
     gl.uniform4fv(u.uM1, M1);
     gl.uniform4fv(u.uM2, M2);
@@ -196,9 +213,9 @@ export class Canvas2DStoneRenderer implements StoneRenderer {
   dispose(): void {}
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, preserve = false): StoneRenderer {
+export function createRenderer(canvas: HTMLCanvasElement, preserve = false, mix: MixMode = 0): StoneRenderer {
   try {
-    return new GLStoneRenderer(canvas, preserve);
+    return new GLStoneRenderer(canvas, preserve, mix);
   } catch (e) {
     console.warn('emotion stone: WebGL2 unavailable, drawing in 2D', e);
     return new Canvas2DStoneRenderer(canvas);

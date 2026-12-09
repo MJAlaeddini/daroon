@@ -25,6 +25,10 @@ export interface Slot {
   /** 0 = its own colours, 1 = grey */
   desat: number;
   moves: Moves;
+  /** how it relates to the envelope (resolve.ts Part) */
+  off: [number, number];
+  tension: number;
+  contain: number;
 }
 export interface Frame {
   slots: Slot[];
@@ -35,6 +39,10 @@ interface Track {
   w: number;
   band: number;
   turn: number;
+  ox: number;
+  oy: number;
+  tension: number;
+  contain: number;
 }
 const smoothstep = (x: number) => {
   const t = Math.max(0, Math.min(1, x));
@@ -71,9 +79,19 @@ export class StoneMotion {
   }
 
   private targets(s: ResolvedState): Track[] {
-    const t: Track[] = ALL.map(() => ({ w: 0, band: 0.5, turn: 0 }));
-    if (!s.parts.length) t[NEUTRAL_I] = { w: 1, band: 0.5, turn: 0 };
-    for (const p of s.parts) t[ALL.indexOf(p.id)] = { w: p.weight, band: p.band, turn: p.turn };
+    const rest = { ox: 0, oy: 0, tension: 0, contain: 0 };
+    const t: Track[] = ALL.map(() => ({ w: 0, band: 0.5, turn: 0, ...rest }));
+    if (!s.parts.length) t[NEUTRAL_I] = { w: 1, band: 0.5, turn: 0, ...rest };
+    for (const p of s.parts)
+      t[ALL.indexOf(p.id)] = {
+        w: p.weight,
+        band: p.band,
+        turn: p.turn,
+        ox: p.off[0],
+        oy: p.off[1],
+        tension: p.tension,
+        contain: p.contain,
+      };
     return t;
   }
 
@@ -85,11 +103,17 @@ export class StoneMotion {
     /* a stone that leaves keeps its place while it fades; one that arrives grows in its own place */
     this.to.forEach((t, i) => {
       if (t.w === 0) {
-        t.band = this.cur[i].band;
-        t.turn = this.cur[i].turn;
+        const c = this.cur[i];
+        Object.assign(t, { band: c.band, turn: c.turn, ox: c.ox, oy: c.oy, tension: c.tension, contain: c.contain });
       } else if (this.cur[i].w < 1e-3) {
-        this.from[i].band = t.band;
-        this.from[i].turn = t.turn;
+        Object.assign(this.from[i], {
+          band: t.band,
+          turn: t.turn,
+          ox: t.ox,
+          oy: t.oy,
+          tension: t.tension,
+          contain: t.contain,
+        });
       }
     });
     this.wob.from = this.wob.cur;
@@ -133,6 +157,10 @@ export class StoneMotion {
         b = this.to[i];
       c.w = lerp(a.w, b.w, p);
       c.band = lerp(a.band, b.band, p);
+      c.ox = lerp(a.ox, b.ox, p);
+      c.oy = lerp(a.oy, b.oy, p);
+      c.tension = lerp(a.tension, b.tension, p);
+      c.contain = lerp(a.contain, b.contain, p);
       c.turn = a.turn + wrapPi(b.turn - a.turn) * p;
     });
     this.wob.cur = this.wob.from + wrapPi(this.wob.to - this.wob.from) * p;
@@ -181,6 +209,9 @@ export class StoneMotion {
           center: ART[art].center,
           desat: id === 'neutral' ? 0.45 : 0,
           moves: movesOf(id),
+          off: [c.ox, c.oy],
+          tension: c.tension,
+          contain: c.contain,
         };
       }),
     };

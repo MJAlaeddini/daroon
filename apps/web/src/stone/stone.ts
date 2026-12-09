@@ -8,6 +8,7 @@
 import { loadArt } from './art';
 import { EMOTION_IDS, type EmotionId } from './presets';
 import { outlineOf, StoneMotion } from './compose';
+import type { MixMode } from './glsl';
 import { createRenderer, type StoneRenderer, type Theme } from './renderer';
 import { describe as describeIds, type Feeling } from './resolve';
 
@@ -17,6 +18,8 @@ export interface StoneOptions {
   initial?: Feeling[];
   /** follow the system's reduce-motion setting (default) or force it */
   reducedMotion?: boolean;
+  /** how feelings are put together (glsl.ts MixMode); today's mix by default */
+  mix?: MixMode;
 }
 
 const mqReduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -52,7 +55,7 @@ export class Stone {
     this.forced = o.reducedMotion;
     this.motion.reduced = this.forced ?? !!mqReduce?.matches;
     mqReduce?.addEventListener('change', () => this.setReducedMotion(this.forced));
-    this.r = createRenderer(canvas);
+    this.r = createRenderer(canvas, false, o.mix ?? 0);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
     /* nothing to animate while the stone is scrolled out of view */
@@ -148,8 +151,7 @@ export class Stone {
 }
 
 /* ── stills ─────────────────────────────────────────────────────────── */
-let stillCanvas: HTMLCanvasElement | null = null;
-let stillR: StoneRenderer | null = null;
+const stillCanvases: Partial<Record<MixMode, { canvas: HTMLCanvasElement; r: StoneRenderer }>> = {};
 const stillMotion = new StoneMotion();
 stillMotion.reduced = true;
 
@@ -160,14 +162,16 @@ export function stillCanvasFor(
   size = 256,
   theme: Theme = 'dark',
   zoom = 1,
+  mix: MixMode = 0,
 ): HTMLCanvasElement | null {
-  if (!stillCanvas) {
-    stillCanvas = document.createElement('canvas');
-    stillR = createRenderer(stillCanvas, true);
+  let s = stillCanvases[mix];
+  if (!s) {
+    const canvas = document.createElement('canvas');
+    s = stillCanvases[mix] = { canvas, r: createRenderer(canvas, true, mix) };
   }
-  stillCanvas.width = stillCanvas.height = size;
+  s.canvas.width = s.canvas.height = size;
   stillMotion.snap(feelings);
-  return stillR!.draw(stillMotion.frame(), { theme, zoom }) ? stillCanvas : null;
+  return s.r.draw(stillMotion.frame(), { theme, zoom }) ? s.canvas : null;
 }
 /** Upload every stone's art to the still renderer in idle moments, one per moment, so the first marks on a page never
     pause it (a texture upload at full size can take a noticeable moment on a slow phone). */
@@ -202,8 +206,8 @@ export function stillZoom(feelings: Feeling[], fill = 0.6): number {
   return Math.min(fill / mean, 0.92 / max);
 }
 /** The canonical still as a transparent PNG data URL (empty while the art is loading). */
-export function stillPNG(feelings: Feeling[], size = 256, theme: Theme = 'dark', zoom = 1): string {
-  return stillCanvasFor(feelings, size, theme, zoom)?.toDataURL('image/png') ?? '';
+export function stillPNG(feelings: Feeling[], size = 256, theme: Theme = 'dark', zoom = 1, mix: MixMode = 0): string {
+  return stillCanvasFor(feelings, size, theme, zoom, mix)?.toDataURL('image/png') ?? '';
 }
 
 export { describeIds as describe };

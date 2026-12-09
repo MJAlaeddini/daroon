@@ -14,7 +14,13 @@ export const STONE_VS = /* glsl */ `#version 300 es
 in vec2 aP;
 void main() { gl_Position = vec4(aP, 0.0, 1.0); }`;
 
-export const STONE_FS = /* glsl */ `#version 300 es
+/**
+ * How the chosen feelings are put together: 0 is today's mix (one shared outline, layers by depth), 1 the
+ * «relational» mix under review (each feeling keeps its own outline, art and movement; see the block in main).
+ */
+export type MixMode = 0 | 1;
+export const stoneFS = (mix: MixMode = 0) => /* glsl */ `#version 300 es
+#define MIX ${mix}
 precision highp float;
 precision highp int;
 uniform vec2 uRes;
@@ -33,6 +39,7 @@ uniform vec4 uB[6];  // art centre xy, desaturation, 0
 uniform vec4 uM0[6]; // scale, inner, swirl, counter
 uniform vec4 uM1[6]; // rise, sway, sway phase, ripple
 uniform vec4 uM2[6]; // ripple phase, tremor, tremor phase, glow
+uniform vec4 uC[6];  // relational mix: offset xy inside the envelope, tension, contain
 uniform float uWobble;
 uniform int uDark;
 out vec4 outColor;
@@ -79,6 +86,7 @@ vec3 dayColour(vec3 hue) {
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y)) / uZoom;
 
+#if MIX == 0
   /* 1. motion */
   float R0 = outlineMix(atan(p.y, p.x));
   float rho0 = length(p) / R0;
@@ -130,6 +138,83 @@ void main() {
   }
   light /= max(msum, 1e-6);
   light *= 1.0 + glow * pow(1.0 - min(rho, 1.0), 1.5);
+#else
+  /* the relational mix: every feeling keeps its own outline, its own art and its own movement. The heaviest holds
+     the others; they are veils in front of it, smaller, moved up when lighter and down when heavier. Where a veil
+     agrees with what holds it, its rim melts into it; where they pull apart (pleasant against unpleasant), the
+     veil keeps a clear edge and meets it at a seam of its own light. A livelier feeling inside a calmer one has its
+     movement held in, and its light presses outward instead. A single feeling is drawn exactly as designed. */
+  vec3 light = vec3(0.0);
+  float msum = 0.0, crisp = 0.0, rho = 9.0;
+  vec2 uvs[6];
+  float gs[6];
+  int env = 0;
+  for (int j = 1; j < uN; j++)
+    if (uA[j].y > uA[env].y) env = j;
+  for (int r = 0; r < uN; r++) {
+    // the r-th veil from the back: the r-th largest band
+    int i = 0;
+    for (int j = 0; j < uN; j++) {
+      int rank = 0;
+      for (int k2 = 0; k2 < uN; k2++)
+        if (uA[k2].y > uA[j].y || (uA[k2].y == uA[j].y && k2 < j)) rank++;
+      if (rank == r) i = j;
+    }
+    float inner = (uN == 1 || i == env) ? 0.0 : 1.0 - uA[i].y;
+    float sc = 1.0 - 0.46 * inner;
+    float ten = uC[i].z, con = uC[i].w;
+    float damp = 1.0 - 0.55 * con;
+    vec4 m0 = uM0[i] * damp, m1 = uM1[i], m2 = uM2[i];
+    m1.x *= damp;
+    m1.y *= damp;
+    m1.w *= damp;
+    m2.y *= damp;
+    if (i != env) {
+      // inside the envelope it is also carried by the envelope's breath and turn
+      m0.xz += 0.5 * uM0[env].xz;
+      m1.x += 0.5 * uM1[env].x;
+    }
+    vec2 qi = (p - uC[i].xy) / sc;
+    float r0 = length(qi) / outline(i, atan(qi.y, qi.x) - uA[i].z);
+    float k = pow(1.0 - min(r0, 1.0), 2.0);
+    float scale = m0.x + m0.y * k;
+    float swirl = m0.z * k + m0.w * (1.0 - 2.0 * smoothstep(0.3, 0.75, r0));
+    qi /= 1.0 + scale;
+    float cs = cos(-swirl), sn = sin(-swirl);
+    qi = vec2(cs * qi.x - sn * qi.y, sn * qi.x + cs * qi.y);
+    qi.y -= m1.x * k;
+    qi.x -= m1.y * sin(m1.z - 2.6 * qi.y) * smoothstep(-0.7, 0.8, qi.y);
+    qi *= 1.0 + m1.w * sin(16.0 * r0 - m2.x);
+    qi += m2.y * vec2(sin(m2.z + qi.y * 9.0), cos(1.3 * m2.z + qi.x * 9.0));
+    float phi = atan(qi.y, qi.x) - uA[i].z;
+    float ri = length(qi) / outline(i, phi);
+    float rw = ri + inner * (0.035 * sin(3.0 * phi + uWobble + float(i)) + 0.02 * sin(5.0 * phi - uWobble));
+    vec2 src = uB[i].xy + vec2(cos(phi), sin(phi)) * ri * outline(i, phi);
+    vec2 uv = vec2(src.x * 0.5 + 0.5, 0.5 - src.y * 0.5);
+    float fade = clamp(uA[i].x * 3.0, 0.0, 1.0);
+    float soft = 1.0 - ten;
+    float mask = inner > 0.0 ? smoothstep(1.06 + 0.32 * soft, 0.95 - 0.16 * soft, rw) : 1.0;
+    vec3 c = art(i, uv) * mask * fade;
+    float raw = peak(c);
+    c = mix(c, vec3(dot(c, vec3(0.3, 0.45, 0.25))), uB[i].z);
+    c *= 1.0 + (m2.w + 0.14 * con) * pow(1.0 - min(ri, 1.0), 1.5);
+    // the seam: its rim in its own colour, where it pulls against what holds it
+    vec3 hue = artLod(i, vec2(0.5 + 0.5 * uB[i].x, 0.5 - 0.5 * uB[i].y), 6.0);
+    hue /= max(peak(hue), 1e-3);
+    c += ten * inner * fade * 0.5 * exp(-pow((rw - 0.95) / 0.04, 2.0)) * hue;
+    float cov = smoothstep(0.0, 0.55, peak(c)) * (0.62 + 0.3 * inner) * (0.6 + 0.4 * ten);
+    light = light * (1.0 - cov) + c;
+    float g = max(peak(c), 1e-4) + 1e-5;
+    crisp += g * raw;
+    msum += g;
+    uvs[i] = uv;
+    gs[i] = g;
+    rho = min(rho, ri);
+  }
+  // veils over veils add up: their brightest light is eased down instead of clipping to white, so each keeps its hue
+  float L0 = peak(light);
+  if (L0 > 0.8) light *= (0.8 + 0.2 * (1.0 - exp(-(L0 - 0.8) / 0.2))) / L0;
+#endif
 
   /* 5. ground */
   float lum = max(max(light.r, light.g), light.b);
@@ -159,3 +244,5 @@ void main() {
     outColor = vec4(col * a + hcol * ha * (1.0 - a), a + ha * (1.0 - a));
   }
 }`;
+/** Today's mix; the app compiles this one. */
+export const STONE_FS = stoneFS(0);
