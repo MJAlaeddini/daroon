@@ -68,11 +68,11 @@ let theme: Theme = 'dark';
 document.querySelector('#app')!.innerHTML = `
 <header class="band head">
   <h1>سنگ‌ها، تنها و در ترکیب</h1>
-  <p class="lead">چپ ترکیبِ الانِ اپ، راست ترکیب تازه؛ برای همون احساس‌ها. تا سه تا احساس انتخاب کن.</p>
+  <p class="lead">راست «فانوس»، ترکیب تازه؛ چپ ترکیبِ الانِ اپ؛ برای همون احساس‌ها. تا سه تا احساس انتخاب کن، یا یکی از نمونه‌ها رو بزن و ببین چطور از یکی به دیگری می‌ره.</p>
 </header>
 <section class="band mixer" aria-label="مقایسه‌ی دو ترکیب">
   <div class="pair">
-    <figure class="pane"><div class="cv"><canvas id="cvNew" role="img"></canvas></div><figcaption><b>ترکیب تازه</b><span>هر احساس خودش می‌مونه</span></figcaption></figure>
+    <figure class="pane"><div class="cv"><canvas id="cvNew" role="img"></canvas></div><figcaption><b>فانوس</b><span>یه شیشه، با نورِ بقیه توش</span></figcaption></figure>
     <figure class="pane"><div class="cv"><canvas id="cvNow" role="img"></canvas></div><figcaption><b>ترکیب الان</b><span>همه توی یه پوسته محو می‌شن</span></figcaption></figure>
   </div>
   <div class="reading" id="reading" aria-live="polite"></div>
@@ -86,13 +86,14 @@ document.querySelector('#app')!.innerHTML = `
   </div>
 </section>
 <section class="band rules" aria-labelledby="rulesT">
-  <h2 id="rulesT">ترکیب تازه چطور کار می‌کنه</h2>
+  <h2 id="rulesT">فانوس چطور کار می‌کنه</h2>
   <ol class="rule-list">
-    <li><b>یه نگه‌دارنده.</b> سنگین‌ترین احساس پوسته‌ی بیرونی می‌شه و بقیه رو در بر می‌گیره.</li>
-    <li><b>هر احساس خودش می‌مونه.</b> شکل، نقش و حرکت خودش رو داره؛ پرده‌ای کوچیک‌تر جلوی نگه‌دارنده.</li>
-    <li><b>هم‌نوا یا در کشاکش.</b> دو احساسِ هم‌جهت (هر دو خوشایند یا هر دو ناخوشایند) لبه‌هاشون توی هم ذوب می‌شه. دو احساسِ ناهمسو لبه‌ی روشنی نگه می‌دارن، درزی از نور.</li>
-    <li><b>بالا یا پایین.</b> احساسِ سبک‌تر توی دل نگه‌دارنده بالا می‌ره و سنگین‌تر پایین می‌شینه؛ هرچی ناهمسوتر، دورتر.</li>
-    <li><b>مهار.</b> احساسِ پرجنب‌وجوش‌تر توی یه نگه‌دارنده‌ی آروم‌تر حرکتش مهار می‌شه و نورش به بیرون فشار میاره.</li>
+    <li><b>یه شیشه.</b> سنگین‌ترین احساس بدنه‌ی سنگه: همون نقاشیِ خودش، کامل و دست‌نخورده. برای همین هر ترکیب یه شکلِ تمیز و یکپارچه داره.</li>
+    <li><b>نورِ درون.</b> بقیه‌ی احساس‌ها نورِ داخل این شیشه‌ان؛ شکلشون فقط به‌شکل یه درخشش نرم پیداست و رنگ خودشون رو دارن.</li>
+    <li><b>هیچ‌وقت سفید نمی‌شه.</b> نورهای داخل روی هم جمع نمی‌شن؛ پررنگ‌ترشون دیده می‌شه، هر کدوم به رنگ خودش.</li>
+    <li><b>بالا یا پایین.</b> نورِ احساسِ سبک‌تر بالاتر می‌شینه و سنگین‌تر پایین‌تر. اگه با شیشه ناهمسو باشه (خوشایند توی ناخوشایند، یا برعکس)، یه حلقه‌ی نازک نور دورش می‌مونه.</li>
+    <li><b>مهار.</b> نورِ پرجنب‌وجوش‌تر توی شیشه‌ی آروم‌تر، آروم‌تر می‌تپه.</li>
+    <li><b>بی‌پرش.</b> وقتی احساسی اضافه یا کم می‌شه، آروم از شیشه به نور یا از نور به شیشه می‌لغزه؛ هیچ تکه‌ای یهو جابه‌جا نمی‌شه.</li>
   </ol>
   <p class="note">یه احساسِ تنها توی هر دو ترکیب دقیقاً همون سنگیه که طراحی شده.</p>
 </section>
@@ -105,7 +106,7 @@ document.querySelector('#app')!.innerHTML = `
 const cvNow = $<HTMLCanvasElement>('#cvNow'),
   cvNew = $<HTMLCanvasElement>('#cvNew');
 const stoneNow = new Stone(cvNow, { theme, mix: 0, zoom: 0.98 }),
-  stoneNew = new Stone(cvNew, { theme, mix: 1, zoom: 0.98 });
+  stoneNew = new Stone(cvNew, { theme, mix: 2, zoom: 0.98 });
 
 $('#chips').innerHTML = EMOTION_IDS.map(
   (id) =>
@@ -128,16 +129,14 @@ function reading(ids: EmotionId[]): string {
     .map((p) => {
       const rel =
         p.tension > 0.55
-          ? 'در کشاکش؛ با درزی از نور جدا می‌مونه'
-          : p.tension < 0.2
-            ? 'هم‌نوا؛ لبه‌هاش توی نگه‌دارنده ذوب می‌شه'
-            : 'نیمه‌همسو؛ لبه‌ای نرم';
-      const pos = p.off[1] > 0.01 ? 'بالا می‌ره' : p.off[1] < -0.01 ? 'پایین می‌شینه' : 'وسط می‌مونه';
-      const con = p.contain > 0.25 ? '، حرکتش مهار شده و نورش به بیرون فشار میاره' : '';
-      return `<li><b>${name(p.id)}</b>: ${rel}؛ ${pos}${con}.</li>`;
+          ? 'با شیشه ناهمسوئه، پس حلقه‌ی نازکی از نور دورش می‌مونه'
+          : 'با شیشه هم‌نواست و نرم توش حل می‌شه';
+      const pos = p.off[1] > 0.01 ? 'بالاتر می‌شینه' : p.off[1] < -0.01 ? 'پایین‌تر می‌شینه' : 'وسط می‌مونه';
+      const con = p.contain > 0.25 ? '؛ از شیشه پرجنب‌وجوش‌تره، پس آروم‌تر می‌تپه' : '';
+      return `<li><b>${name(p.id)}</b> نورِ درونه: ${pos}، ${rel}${con}.</li>`;
     })
     .join('');
-  return `<p><b>${name(env.id)}</b> نگه‌دارنده‌ست، چون از همه سنگین‌تره.</p><ul>${rows}</ul>`;
+  return `<p><b>${name(env.id)}</b> شیشه‌ست، چون از همه سنگین‌تره.</p><ul>${rows}</ul>`;
 }
 
 function render(): void {

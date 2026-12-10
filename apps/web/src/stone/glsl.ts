@@ -15,10 +15,11 @@ in vec2 aP;
 void main() { gl_Position = vec4(aP, 0.0, 1.0); }`;
 
 /**
- * How the chosen feelings are put together: 0 is today's mix (one shared outline, layers by depth), 1 the
- * «relational» mix under review (each feeling keeps its own outline, art and movement; see the block in main).
+ * How the chosen feelings are put together: 0 is today's mix (one shared outline, layers by depth); 1 the
+ * «relational» mix (each feeling keeps its own outline, art and movement, as veils); 2 the «lantern» under review
+ * (the heaviest feeling's painting is the glass, the others are soft light inside it). See the blocks in main.
  */
-export type MixMode = 0 | 1;
+export type MixMode = 0 | 1 | 2;
 export const stoneFS = (mix: MixMode = 0) => /* glsl */ `#version 300 es
 #define MIX ${mix}
 precision highp float;
@@ -138,7 +139,7 @@ void main() {
   }
   light /= max(msum, 1e-6);
   light *= 1.0 + glow * pow(1.0 - min(rho, 1.0), 1.5);
-#else
+#elif MIX == 1 || MIX == 2
   /* the relational mix: every feeling keeps its own outline, its own art and its own movement. The heaviest holds
      the others; they are veils in front of it, smaller, moved up when lighter and down when heavier. Where a veil
      agrees with what holds it, its rim melts into it; where they pull apart (pleasant against unpleasant), the
@@ -146,6 +147,7 @@ void main() {
      movement held in, and its light presses outward instead. A single feeling is drawn exactly as designed. */
   vec3 light = vec3(0.0);
   float msum = 0.0, crisp = 0.0, rho = 9.0;
+  vec3 glass = vec3(0.0), inside = vec3(0.0);
   vec2 uvs[6];
   float gs[6];
   int env = 0;
@@ -161,6 +163,15 @@ void main() {
       if (rank == r) i = j;
     }
     float inner = (uN == 1 || i == env) ? 0.0 : 1.0 - uA[i].y;
+    float carry = i != env ? 0.5 : 0.0;
+#if MIX == 2
+    // how much of the glass this feeling is: one alone, or the heaviest of several. It eases with every change (its
+    // weight and depth do), so a feeling slides from glass to light inside and back without a jump
+    float solo = smoothstep(0.72, 0.97, uA[i].x);
+    float isGlass = uN == 1 ? 1.0 : max(solo, smoothstep(0.6, 0.9, uA[i].y));
+    inner = (1.0 - isGlass) * (1.0 - min(uA[i].y, 0.9));
+    carry = 0.5 * (1.0 - isGlass);
+#endif
     float sc = 1.0 - 0.46 * inner;
     float ten = uC[i].z, con = uC[i].w;
     float damp = 1.0 - 0.55 * con;
@@ -169,11 +180,9 @@ void main() {
     m1.y *= damp;
     m1.w *= damp;
     m2.y *= damp;
-    if (i != env) {
-      // inside the envelope it is also carried by the envelope's breath and turn
-      m0.xz += 0.5 * uM0[env].xz;
-      m1.x += 0.5 * uM1[env].x;
-    }
+    // inside the envelope it is also carried by the envelope's breath and turn
+    m0.xz += carry * uM0[env].xz;
+    m1.x += carry * uM1[env].x;
     vec2 qi = (p - uC[i].xy) / sc;
     float r0 = length(qi) / outline(i, atan(qi.y, qi.x) - uA[i].z);
     float k = pow(1.0 - min(r0, 1.0), 2.0);
@@ -194,16 +203,35 @@ void main() {
     float fade = clamp(uA[i].x * 3.0, 0.0, 1.0);
     float soft = 1.0 - ten;
     float mask = inner > 0.0 ? smoothstep(1.06 + 0.32 * soft, 0.95 - 0.16 * soft, rw) : 1.0;
+#if MIX == 2
+    /* the lantern: the glass is the envelope's own painting, whole and in front; every other feeling is light
+       inside it, its painting blurred to a glow (its form only hinted), which the glass lets through */
+    // blurring a painting greys its colours; the light inside gets its colour back so it never reads as white
+    vec3 glow = artLod(i, uv, 3.4) * 1.25;
+    glow = max(mix(vec3(dot(glow, vec3(0.3, 0.45, 0.25))), glow, 1.7), 0.0);
+    vec3 c = mix(glow, art(i, uv), isGlass) * fade;
+#else
     vec3 c = art(i, uv) * mask * fade;
+#endif
     float raw = peak(c);
+#if MIX == 2
+    // in daylight, white threads are where a painting's light peaks; the light inside has none
+    raw = mix(peak(artLod(i, uv, 3.6)) * fade, raw, isGlass);
+#endif
     c = mix(c, vec3(dot(c, vec3(0.3, 0.45, 0.25))), uB[i].z);
     c *= 1.0 + (m2.w + 0.14 * con) * pow(1.0 - min(ri, 1.0), 1.5);
     // the seam: its rim in its own colour, where it pulls against what holds it
     vec3 hue = artLod(i, vec2(0.5 + 0.5 * uB[i].x, 0.5 - 0.5 * uB[i].y), 6.0);
     hue /= max(peak(hue), 1e-3);
     c += ten * inner * fade * 0.5 * exp(-pow((rw - 0.95) / 0.04, 2.0)) * hue;
+#if MIX == 2
+    // lights inside never add up to white: the brighter one shows, each in its own colour
+    inside = max(inside, c * (1.0 - isGlass));
+    glass += c * isGlass * (1.0 - 0.3 * (1.0 - solo) * exp(-pow(ri / 0.5, 2.0)));
+#else
     float cov = smoothstep(0.0, 0.55, peak(c)) * (0.62 + 0.3 * inner) * (0.6 + 0.4 * ten);
     light = light * (1.0 - cov) + c;
+#endif
     float g = max(peak(c), 1e-4) + 1e-5;
     crisp += g * raw;
     msum += g;
@@ -211,6 +239,9 @@ void main() {
     gs[i] = g;
     rho = min(rho, ri);
   }
+#if MIX == 2
+  light = glass + inside * (1.0 - 0.45 * smoothstep(0.0, 0.8, peak(glass)));
+#endif
   // veils over veils add up: their brightest light is eased down instead of clipping to white, so each keeps its hue
   float L0 = peak(light);
   if (L0 > 0.8) light *= (0.8 + 0.2 * (1.0 - exp(-(L0 - 0.8) / 0.2))) / L0;
