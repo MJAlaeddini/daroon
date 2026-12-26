@@ -212,11 +212,11 @@ test('deleting can be undone, and works without an account', async ({ page }) =>
   await page.click(`[data-act=entMore][data-id="${id}"]`);
   await page.click(`[data-act=askDel][data-id="${id}"]`);
   await page.click(`.ent-tools [data-act=delYes][data-id="${id}"]`);
-  await settle(page, 400);
-  expect(await page.evaluate(`!!__daroon.DB.entries.find(e => e.id === '${id}').deletedAt`)).toBe(true);
+  // the row folds away first (340 ms, longer on a busy machine), and only then is the entry gone
+  const deletedAt = () => page.evaluate(`__daroon.DB.entries.find(e => e.id === '${id}').deletedAt`);
+  await expect.poll(deletedAt).toBeTruthy();
   await page.click('[data-act=toastAct]');
-  await settle(page, 400);
-  expect(await page.evaluate(`__daroon.DB.entries.find(e => e.id === '${id}').deletedAt`)).toBeNull();
+  await expect.poll(deletedAt).toBeNull();
 });
 
 test('a check-in opens in its own sheet, steps through its day, and leads to editing', async ({ page }) => {
