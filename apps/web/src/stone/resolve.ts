@@ -5,6 +5,7 @@
  * A mix is built like the brief's examples ("a heavy blue envelope, a crimson fold inside, an amber core"): the
  * heaviest feeling (lowest uplift) forms the outer envelope, the lightest the core, and each is turned a little so
  * the combination gets a pose of its own. */
+import { ART, type MixId } from './art';
 import { EMOTIONS, EMOTION_IDS, type EmotionId } from './presets';
 
 export interface Feeling {
@@ -25,6 +26,8 @@ export interface Part {
 export interface ResolvedState {
   ordered: EmotionId[];
   parts: Part[];
+  /** the painted stone made for exactly these feelings, when there is one and none outweighs another */
+  painted: MixId | null;
   seed: number;
   /** phase of the gentle waviness of the boundaries between layers */
   wobble: number;
@@ -83,7 +86,9 @@ export function resolveState(selected: Feeling[]): ResolvedState {
   }));
   const wobble = r() * Math.PI * 2;
   const energy = n ? raw.reduce((a, b) => a + b, 0) / n : 0;
-  return { ordered: ordered.map((x) => x.id), parts, seed, wobble, energy };
+  const name = ordered.map((x) => x.id).join('-') as MixId;
+  const painted = n > 1 && name in ART && raw.every((x) => x === raw[0]) ? name : null;
+  return { ordered: ordered.map((x) => x.id), parts, painted, seed, wobble, energy };
 }
 
 /** Every distinct choice of one, two or three feelings: 12 + 66 + 220 = 298. */

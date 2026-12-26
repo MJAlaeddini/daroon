@@ -1,20 +1,24 @@
 # Emotion stone
 
-The stone in Daroon's check-in: twelve base stones, and any two or three of them combine into one new stone
+The stone in Daroon's check-in: twelve single stones, and any two or three of them combine into one new stone
 (12 + 66 + 220 = 298 deterministic states). The design handoff is in [`brief.md`](./brief.md) and its tokens in
-`apps/web/src/stone/presets.json`; the twelve stones themselves are the owner's designs in [`base/`](./base).
+`apps/web/src/stone/presets.json`. The paintings are the owner's stone pack redrawn at full size for both grounds:
+the twelve singles and fifteen **painted mixes**. Every other choice is mixed from the singles in the shader. The first
+set of twelve is kept in [`base/`](./base).
 
 Try it at `/stone.html` (`pnpm --filter @daroon/web dev`, then open http://localhost:5173/stone.html).
 
 ## How it works
 
-The stones are not re-created procedurally: the owner's art is the material, and a shader moves and combines it.
+The stones are not re-created procedurally: the paintings are the material, and a shader moves and combines them.
 
 ```
-docs/stone/base/*.jpg ──(scripts/extract-stones.py)──► src/stone/art/<id>.webp   the stone's light on black
-                                                       src/stone/art/outlines.json centre + outline in 256 directions
+the owner's pack ──(scripts/stones, 1–4)──► src/stone/art/night/<id>.webp  light on black, 1024²
+                                            src/stone/art/day/<id>.webp    tinted glass, colour | coverage, 2 × 1024²
+                                            src/stone/art/outlines.json    the body's reach in 256 directions
 
-resolve.ts   choice → target: weights, which feeling forms the envelope / the middle / the core, a turn per feeling
+art.ts       which paintings there are, and loading them (the ground in use: singles first, then the painted mixes)
+resolve.ts   choice → target: a painted mix, or weights, envelope / middle / core and a turn per feeling
 choreo.ts    how each stone moves: hand-timed curves over a few motion primitives
 compose.ts   time: 1.3 s smoothstep morphs between targets, a clock that never restarts
 glsl.ts      one full-screen pass: motion → shared outline → each stone fitted into it → layers → dark or light ground
@@ -23,18 +27,19 @@ stone.ts     Stone (canvas loop, pauses when hidden or off screen, adapts its re
 ```
 
 - **A single stone** is drawn exactly as designed: its art, its outline, no turn.
-- **A mix** gets one new outline: a soft maximum of the stones' outlines, (Σ wᵢ·rᵢ(θ)³)^⅓, so points and tips survive.
+- **A painted mix** (`anger-sadness`: its feelings' ids, sorted) is drawn the same way, from its own painting, when
+  exactly those feelings are chosen in equal parts; it moves as the average of its feelings. Until its painting has
+  loaded the live stone is mixed from the singles and then eases over; a still waits for it.
+- **Any other mix** gets one new outline: a soft maximum of the stones' outlines, (Σ wᵢ·rᵢ(θ)³)^⅓, so points and tips survive.
   Each stone's art is fitted into that outline at the same relative depth. The heaviest feeling (lowest uplift) forms
   the envelope and the lightest the core, the way the brief describes its examples: «a heavy blue envelope, a crimson
   fold inside, an amber core».
 - **Motion** is designed per feeling in `choreo.ts`. Examples: the flames of longing sway upward every 3.2 s; anger
   beats every 2.6 s; hurt draws in, holds and lets go; fear recoils now and then. A mix blends the motions by weight.
   Reduced motion holds the stone still but keeps the morph.
-- **Ground:** on a dark ground the light is added as it is. On a light ground it is the same glass in daylight:
-  the hue of the light at full brightness, lifted wherever it would fall below a floor lightness (so no dark fringe
-  can appear on a pale page); threads where the light peaks above its surroundings stay white, like highlights on
-  glass; and a pale halo of the stone's own colour stands in for its glow. The threads and the halo come from
-  blurred copies of the art in its mip chain (levels 3.6 and 5.4), fetched only on a light ground.
+- **Ground:** each ground has its own paintings. By night they are light and are added as they are. By day they are
+  tinted glass, premultiplied by their coverage. A day file holds the colour on the left and the coverage as grey on
+  the right, because WebP's own alpha either bands or weighs three times as much; the renderer joins the halves once.
 
 ## Using it
 
@@ -42,7 +47,7 @@ stone.ts     Stone (canvas loop, pauses when hidden or off screen, adapts its re
 import { Stone, stillPNG, stoneReady } from './stone/stone';
 import { ID_BY_LABEL } from './stone/presets';
 
-await stoneReady(); // the twelve stones’ art, about 520 KB, once
+await stoneReady('light'); // the twelve single stones for that ground, once
 const stone = new Stone(canvas, { theme: 'light' });
 stone.set([{ id: 'sadness' }, { id: 'hope' }]); // 0..3 feelings; order does not matter
 stone.set([{ id: ID_BY_LABEL['خشم'], intensity: 0.4 }, { id: 'calm' }]); // optional intensities, 0..1
@@ -53,15 +58,15 @@ The canvas gets an `aria-label` such as «سنگ ترکیبی: غم، خشم، �
 
 ## Changing a stone
 
-- **Its look:** replace its image in `docs/stone/base/` (1024², dark ground), then run
-  `python3 apps/web/scripts/extract-stones.py <folder of the 1024² PNGs> <out>` and copy the WebPs and
-  `outlines.json` into `src/stone/art/`.
+- **Its look:** follow `apps/web/scripts/stones/README.md`; its last step writes the paintings and `outlines.json`.
+- **A new painted mix:** the same, with a file named by its feelings; it is picked up by its name.
 - **Its motion:** edit its line in `choreo.ts`.
 
 `pnpm --filter @daroon/web test` checks the following:
 
 - the 298 states (counts, order independence, uniqueness)
 - that a single stone is drawn untouched
+- that each painted mix is used for exactly its feelings, in any order, and what happens while it loads
 - the envelope-to-core order
 - that mixes keep points
 - that morphs never jump

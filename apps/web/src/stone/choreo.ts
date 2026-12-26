@@ -13,6 +13,7 @@
  * A mix of feelings is the weighted sum of their primitives, so motion blends like everything else.
  * Every curve starts at rest (t = 0), and the canonical still uses no motion at all, so a still is each stone exactly
  * as designed. */
+import { mixMembers, type ArtId, type MixId } from './art';
 import type { EmotionId } from './presets';
 
 export interface Moves {
@@ -129,6 +130,16 @@ export const CHOREO: Record<EmotionId | 'neutral', (t: number) => Partial<Moves>
   neutral: (t) => ({ scale: 0.014 * wave(t, 8), glow: 0.05 * wave(t, 8) }),
 };
 
-export function movesAt(id: EmotionId | 'neutral', t: number): Moves {
-  return { ...STILL, ...CHOREO[id](t) };
+export function movesAt(id: ArtId | 'neutral', t: number): Moves {
+  if (id.includes('-')) {
+    /* a painted mix moves as its feelings do, in equal parts */
+    const all = mixMembers(id as MixId).map((m) => movesAt(m, t));
+    const out = { ...STILL };
+    for (const k of Object.keys(out) as (keyof Moves)[])
+      out[k] = k.endsWith('Ph')
+        ? (all.find((m) => m[k.slice(0, -2) as keyof Moves])?.[k] ?? 0)
+        : all.reduce((s, m) => s + m[k], 0) / all.length;
+    return out;
+  }
+  return { ...STILL, ...CHOREO[id as EmotionId | 'neutral'](t) };
 }

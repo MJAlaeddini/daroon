@@ -473,3 +473,73 @@ test.describe('swiping', () => {
     expect(await page.evaluate(`!!__daroon.DB.entries.find(e => e.id === '${id}').deletedAt`)).toBe(true);
   });
 });
+
+test('a painted mix is drawn from its own painting on both grounds, and any other choice is mixed', async ({
+  page,
+}) => {
+  const errors = await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 900);
+  await page.click('[data-act=startA]');
+  await settle(page, 1300);
+  const arts = () => page.evaluate('__daroon.engine.frame().slots.map((s) => s.art)');
+  const drawn = () =>
+    page.evaluate(() => {
+      const c = document.querySelector('#sculpt') as HTMLCanvasElement;
+      const t = document.createElement('canvas');
+      t.width = t.height = 32;
+      const x = t.getContext('2d')!;
+      x.drawImage(c, 0, 0, 32, 32);
+      return [...x.getImageData(0, 0, 32, 32).data].filter((v, i) => i % 4 === 3 && v > 60).length;
+    });
+  await tap(page, '.word[data-key="خشم"]');
+  await tap(page, '.word[data-key="غم"]');
+  await expect.poll(arts, { timeout: 15_000 }).toEqual(['anger-sadness']);
+  // the bar takes the colour of the first feeling, as in a mix of singles
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--nav-c')))
+    .toMatch(/^#[0-9a-f]{6}$/i);
+  expect(await drawn()).toBeGreaterThan(100);
+  await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
+  await expect.poll(arts, { timeout: 15_000 }).toEqual(['anger-sadness']);
+  expect(await drawn()).toBeGreaterThan(100);
+  await tap(page, '.word[data-key="ترس"]');
+  await expect.poll(arts, { timeout: 15_000 }).toEqual(['sadness', 'fear', 'anger']);
+  expect(errors).toEqual([]);
+});
+
+test('a story opened by day shows its stone, though its night painting still has to load', async ({ page }) => {
+  // the page's own requests are watched here, so the service worker must not answer them first
+  await page.route('**/*', async (route) => {
+    const name = decodeURIComponent(route.request().url());
+    if (/\/assets\/.*\.webp/.test(name)) await new Promise((r) => setTimeout(r, 400));
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('daroon.v1'))
+      localStorage.setItem(
+        'daroon.v1',
+        JSON.stringify({
+          entries: [],
+          stories: [
+            {
+              id: 's1',
+              week: '2026-01-03',
+              title: 'هفته‌ی آروم',
+              weekKeys: ['آرامش', 'خوشحالی'],
+              pages: [{ key: 'آرامش', text: 'یه هفته‌ی آروم.' }],
+            },
+          ],
+          settings: { direction: 'light' },
+          nightDefault: true,
+          loginDone: true,
+        }),
+      );
+  });
+  const errors = await open(page);
+  await page.evaluate("__daroon.ACT.openStory({ dataset: { id: 's1' } })");
+  const art = page.locator('.story .st-art');
+  await expect(art).toHaveCount(1);
+  await expect.poll(() => art.getAttribute('src'), { timeout: 15_000 }).toMatch(/^data:image\/png/);
+  expect(errors).toEqual([]);
+});

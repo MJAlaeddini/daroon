@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CORE_KEYS } from '@daroon/shared';
-import { ART, OUTLINE_BINS, outlineAt } from '../src/stone/art';
-import { CHOREO, movesAt, STILL } from '../src/stone/choreo';
+import { ART, artUrl, MIX_IDS, mixMembers, OUTLINE_BINS, outlineAt, type ArtState } from '../src/stone/art';
+import { movesAt, STILL } from '../src/stone/choreo';
 import { outlineOf, StoneMotion } from '../src/stone/compose';
 import { EMOTIONS, EMOTION_IDS, ID_BY_LABEL, type EmotionId } from '../src/stone/presets';
 import { allSelections, describe as describeStone, resolveState } from '../src/stone/resolve';
@@ -133,6 +133,64 @@ describe('emotion stone: combinations', () => {
   });
 });
 
+describe('emotion stone: painted mixes', () => {
+  it('has fifteen, each named by its feelings in order, with a painting for both grounds', () => {
+    expect(MIX_IDS).toHaveLength(15);
+    for (const id of [...EMOTION_IDS, ...MIX_IDS])
+      for (const theme of ['dark', 'light'] as const) expect(artUrl(id, theme), `${id} ${theme}`).toBeTruthy();
+    for (const id of MIX_IDS) {
+      const ids = mixMembers(id);
+      expect([...ids].sort().join('-')).toBe(id);
+      for (const m of ids) expect(EMOTION_IDS).toContain(m);
+      expect(ART[id].outline).toHaveLength(OUTLINE_BINS);
+    }
+  });
+
+  it('draws the painting for exactly those feelings, in any order, and mixes every other choice', () => {
+    let painted = 0;
+    for (const ids of allSelections().filter((s) => s.length > 1))
+      for (const p of permutations(ids)) {
+        const m = new StoneMotion(sel(p));
+        const slots = m.frame().slots.map((s) => s.art);
+        const id = MIX_IDS.find((x) => x === [...ids].sort().join('-'));
+        expect(slots).toEqual(id ? [id] : [...EMOTION_IDS].filter((x) => ids.includes(x)));
+        if (id) painted++;
+      }
+    expect(painted).toBe(MIX_IDS.reduce((n, id) => n + (mixMembers(id).length === 2 ? 2 : 6), 0));
+  });
+
+  it('mixes when one feeling outweighs another, because the painting is of equals', () => {
+    const s = resolveState([
+      { id: 'anger', intensity: 1 },
+      { id: 'sadness', intensity: 0.4 },
+    ]);
+    expect(s.painted).toBeNull();
+  });
+
+  it('is mixed from the singles while its painting loads, eases over when it arrives, and back if it is lost', () => {
+    let state: ArtState = 'loading';
+    const m = new StoneMotion();
+    m.artOf = () => state;
+    m.set(sel(['anger', 'sadness']));
+    const run = (secs: number) => {
+      for (let t = 0; t < secs; t += 1 / 60) m.update(1 / 60);
+      return m.frame().slots.map((s) => s.art);
+    };
+    expect(run(2)).toEqual(['sadness', 'anger']);
+    state = 'ready';
+    m.update(1 / 60);
+    expect(m.morphing).toBe(true);
+    expect(run(2)).toEqual(['anger-sadness']);
+    state = 'failed';
+    expect(run(2)).toEqual(['sadness', 'anger']);
+    /* a still waits for the painting instead, so the same choice never leaves two different marks */
+    m.patient = true;
+    state = 'loading';
+    m.snap(sel(['anger', 'sadness']));
+    expect(m.frame().slots.map((s) => s.art)).toEqual(['anger-sadness']);
+  });
+});
+
 describe('emotion stone: motion', () => {
   it('morphs without a jump when feelings are added, swapped and removed, even mid-morph', () => {
     const m = new StoneMotion(sel(['calm']));
@@ -160,7 +218,7 @@ describe('emotion stone: motion', () => {
   });
 
   it('keeps every movement small and starts every stone from its designed pose', () => {
-    for (const id of [...EMOTION_IDS, 'neutral' as const]) {
+    for (const id of [...EMOTION_IDS, ...MIX_IDS, 'neutral' as const]) {
       for (let t = 0; t < 20; t += 0.05) {
         const m = movesAt(id, t);
         expect(Math.abs(m.scale) + Math.abs(m.inner)).toBeLessThan(0.08);
@@ -168,7 +226,7 @@ describe('emotion stone: motion', () => {
         expect(Math.abs(m.rise) + Math.abs(m.sway) + Math.abs(m.ripple) + Math.abs(m.tremor)).toBeLessThan(0.06);
         expect(Math.abs(m.glow)).toBeLessThan(0.3);
       }
-      const at0 = CHOREO[id](0);
+      const at0 = movesAt(id, 0);
       for (const k of ['scale', 'inner', 'swirl', 'counter', 'rise', 'glow'] as const)
         expect(at0[k] ?? 0).toBeCloseTo(0, 9);
     }

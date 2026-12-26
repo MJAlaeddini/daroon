@@ -1,21 +1,22 @@
 /* The stone over time. Every feeling (and the resting stone) has a track: its weight, its layer (core to envelope)
  * and its turn. A new choice eases every track from where it is to its target over 1.3 s (smoothstep), so a change in
  * the middle of a change is still seamless; the clock never restarts, so each stone keeps moving as it was. */
-import { ART, artImage, outlineAt } from './art';
+import { ART, MIX_IDS, outlineAt, type ArtId, type ArtState, type MixId } from './art';
 import { movesAt, STILL, type Moves } from './choreo';
-import { EMOTION_IDS, RENDERER, type EmotionId } from './presets';
+import { EMOTION_IDS, RENDERER } from './presets';
 import { resolveState, type Feeling, type ResolvedState } from './resolve';
 
-export type StoneId = EmotionId | 'neutral';
-const ALL: StoneId[] = [...EMOTION_IDS, 'neutral'];
-const NEUTRAL_I = ALL.length - 1;
+export type StoneId = ArtId | 'neutral';
+/* the order of the outline rows in the renderer */
+const ALL: StoneId[] = [...EMOTION_IDS, 'neutral', ...MIX_IDS];
+const NEUTRAL_I = EMOTION_IDS.length;
 /** at most this many stones are drawn at once (three leaving while three arrive) */
 export const MAX_SLOTS = 6;
 
 export interface Slot {
   id: StoneId;
   /** the art this slot draws (the resting stone borrows calm's, quietened) */
-  art: EmotionId;
+  art: ArtId;
   /** row of its outline in the outline texture */
   row: number;
   w: number;
@@ -50,6 +51,12 @@ export class StoneMotion {
   /** seconds since the stone was born; never reset */
   clock = 0;
   state: ResolvedState;
+  /** how far a painted mix has loaded; until it is ready the choice is mixed from the singles, then eases over */
+  artOf: (id: MixId) => ArtState = () => 'ready';
+  /** for stills: a painting on its way is waited for instead */
+  patient = false;
+  private feelings: Feeling[];
+  private painting = false;
   private cur: Track[];
   private from: Track[];
   private to: Track[];
@@ -63,6 +70,7 @@ export class StoneMotion {
   private strengthCur = 2;
 
   constructor(initial: Feeling[] = []) {
+    this.feelings = initial;
     this.state = resolveState(initial);
     this.to = this.targets(this.state);
     this.cur = this.to.map((t) => ({ ...t }));
@@ -73,12 +81,16 @@ export class StoneMotion {
   private targets(s: ResolvedState): Track[] {
     const t: Track[] = ALL.map(() => ({ w: 0, band: 0.5, turn: 0 }));
     if (!s.parts.length) t[NEUTRAL_I] = { w: 1, band: 0.5, turn: 0 };
-    for (const p of s.parts) t[ALL.indexOf(p.id)] = { w: p.weight, band: p.band, turn: p.turn };
+    const art = s.painted && this.artOf(s.painted);
+    this.painting = art === 'ready' || (art === 'loading' && this.patient);
+    if (this.painting) t[ALL.indexOf(s.painted!)] = { w: 1, band: 0.5, turn: 0 };
+    else for (const p of s.parts) t[ALL.indexOf(p.id)] = { w: p.weight, band: p.band, turn: p.turn };
     return t;
   }
 
   /** Choose feelings (0..3; none is the resting stone). */
   set(feelings: Feeling[]): void {
+    this.feelings = feelings;
     this.state = resolveState(feelings);
     this.from = this.cur.map((t) => ({ ...t }));
     this.to = this.targets(this.state);
@@ -111,6 +123,7 @@ export class StoneMotion {
 
   /** Jump straight to a choice, clock at zero and nothing moving: the canonical still of that stone. */
   snap(feelings: Feeling[]): void {
+    this.feelings = feelings;
     this.state = resolveState(feelings);
     this.to = this.targets(this.state);
     this.cur = this.to.map((t) => ({ ...t }));
@@ -121,11 +134,18 @@ export class StoneMotion {
     this.touchAt = -10;
   }
 
+  /** its painting is on the way: the stone will still change */
+  get waiting(): boolean {
+    return !!this.state.painted && !this.painting && this.artOf(this.state.painted) === 'loading';
+  }
   get morphing(): boolean {
     return this.clock - this.t0 < this.dur;
   }
 
   update(dt: number): void {
+    /* its painting has just arrived, or (after a change of ground) cannot be had */
+    if (this.state.painted && this.artOf(this.state.painted) === (this.painting ? 'failed' : 'ready'))
+      this.set(this.feelings);
     this.clock += Math.min(dt, 0.1);
     const p = smoothstep((this.clock - this.t0) / this.dur);
     this.cur.forEach((c, i) => {
@@ -170,7 +190,7 @@ export class StoneMotion {
       wobble: this.wob.cur,
       slots: live.map(({ c, i }) => {
         const id = ALL[i],
-          art: EmotionId = id === 'neutral' ? 'calm' : id;
+          art: ArtId = id === 'neutral' ? 'calm' : id;
         return {
           id,
           art,
@@ -184,11 +204,6 @@ export class StoneMotion {
         };
       }),
     };
-  }
-
-  /** whether every stone this frame needs has its art loaded */
-  ready(): boolean {
-    return this.frame().slots.every((s) => !!artImage(s.art));
   }
 }
 

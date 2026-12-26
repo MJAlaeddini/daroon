@@ -5,6 +5,7 @@ import './styles/auth.css';
 import './events';
 import { loadAuthConfig, pullStories, refreshAvatar, sessionExpired } from './features/account';
 import { onSessionExpired, onSynced, startSync } from './features/sync';
+import { isDark } from './sculpture/engine';
 import { renderTraceNow } from './sculpture/traces';
 import { loadArt } from './stone/art';
 import { warmStills } from './stone/stone';
@@ -60,9 +61,10 @@ if (DB.account) pullStories();
 if (E2E) (window as any).__daroon = { S, DB, engine, go, ACT, todayKey };
 /* load the stones' art, then get the still renderer ready (shader and every stone's texture) in idle moments, before
    the first calendar needs it */
-void loadArt().then(() => {
+const ground = isDark() ? 'dark' : 'light';
+void loadArt(ground).then(() => {
   try {
     renderTraceNow({ items: [] }, 16);
   } catch (e) {}
-  warmStills();
+  warmStills(ground);
 });
