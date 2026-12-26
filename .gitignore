@@ -1,6 +1,5 @@
 node_modules
 dist
-dist-lab
 .env
 .env.*
 !.env.example

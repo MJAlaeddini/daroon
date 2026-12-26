@@ -5,6 +5,7 @@
  * A mix is built like the brief's examples ("a heavy blue envelope, a crimson fold inside, an amber core"): the
  * heaviest feeling (lowest uplift) forms the outer envelope, the lightest the core, and each is turned a little so
  * the combination gets a pose of its own. */
+import { ART, type MixId } from './art';
 import { EMOTIONS, EMOTION_IDS, type EmotionId } from './presets';
 
 export interface Feeling {
@@ -21,17 +22,12 @@ export interface Part {
   band: number;
   /** how far its art is turned in this combination, radians (0 for a single feeling) */
   turn: number;
-  /* how it sits in the envelope (the «relational» mix only; 0 for the envelope itself and for a single feeling) */
-  /** where its veil is moved inside the envelope (units of the stone's radius), toward lighter or heavier */
-  off: [number, number];
-  /** 0 when it agrees with the envelope (the veils melt into each other), 1 when they pull apart (a seam of light) */
-  tension: number;
-  /** how much livelier it is than the envelope: its own movement is held in, its light presses outward */
-  contain: number;
 }
 export interface ResolvedState {
   ordered: EmotionId[];
   parts: Part[];
+  /** the painted stone made for exactly these feelings, when there is one and none outweighs another */
+  painted: MixId | null;
   seed: number;
   /** phase of the gentle waviness of the boundaries between layers */
   wobble: number;
@@ -40,30 +36,6 @@ export interface ResolvedState {
 }
 
 export const MAX_FEELINGS = 3;
-
-/**
- * Where each feeling sits on the two axes most accounts of emotion share: pleasant (+) or unpleasant (−) valence,
- * and high (+) or low (−) arousal. Only the relations between feelings use them: whether two agree or pull apart,
- * and whether one is livelier than the one that holds it. Hand-set, like the rest of the presets.
- */
-export const AFFECT: Record<EmotionId, { v: number; a: number }> = {
-  joy: { v: 0.9, a: 0.6 },
-  hope: { v: 0.7, a: 0.35 },
-  calm: { v: 0.6, a: -0.7 },
-  longing: { v: 0.55, a: 0.8 },
-  intimacy: { v: 0.8, a: -0.15 },
-  missing: { v: -0.25, a: -0.3 },
-  sadness: { v: -0.8, a: -0.6 },
-  hurt: { v: -0.6, a: 0.15 },
-  fear: { v: -0.8, a: 0.7 },
-  anxiety: { v: -0.6, a: 0.55 },
-  confusion: { v: -0.3, a: 0.3 },
-  anger: { v: -0.7, a: 0.9 },
-};
-const smooth = (a: number, b: number, x: number) => {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
 
 /** FNV-1a, 32 bit. */
 export function stableHash(s: string): number {
@@ -111,31 +83,12 @@ export function resolveState(selected: Feeling[]): ResolvedState {
     weight: weights[j],
     band: BANDS[byWeight.indexOf(f)],
     turn: n === 1 ? 0 : (r() - 0.5) * 0.7,
-    off: [0, 0],
-    tension: 0,
-    contain: 0,
   }));
   const wobble = r() * Math.PI * 2;
-  /* relations to the envelope (the heaviest feeling, which holds the others). A generator of its own, so the turns
-     and the wobble above stay exactly what they were. */
-  const env = byWeight[0]?.id,
-    r2 = rng(seed ^ 0x9e3779b9);
-  for (const p of parts) {
-    if (n < 2 || p.id === env) continue;
-    const a = AFFECT[p.id],
-      e = AFFECT[env];
-    const inner = 1 - p.band;
-    p.tension = smooth(0.45, 1.35, Math.abs(a.v - e.v));
-    p.contain = clamp01((a.a - e.a) * 0.8);
-    /* a lighter feeling floats up inside a heavier one, a heavier one settles; the further apart, the further it goes */
-    const up = EMOTIONS[p.id].shape.uplift >= EMOTIONS[env].shape.uplift ? 1 : -1,
-      side = (r2() - 0.5) * 1.1,
-      len = Math.hypot(side, 1);
-    const k = (0.05 + 0.14 * p.tension) * inner;
-    p.off = [(side / len) * k, (up / len) * k];
-  }
   const energy = n ? raw.reduce((a, b) => a + b, 0) / n : 0;
-  return { ordered: ordered.map((x) => x.id), parts, seed, wobble, energy };
+  const name = ordered.map((x) => x.id).join('-') as MixId;
+  const painted = n > 1 && name in ART && raw.every((x) => x === raw[0]) ? name : null;
+  return { ordered: ordered.map((x) => x.id), parts, painted, seed, wobble, energy };
 }
 
 /** Every distinct choice of one, two or three feelings: 12 + 66 + 220 = 298. */

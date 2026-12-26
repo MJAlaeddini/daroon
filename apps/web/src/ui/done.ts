@@ -3,7 +3,7 @@ import { $, esc, lerp } from '../core/util';
 import { smallThing, untilFirstPattern } from '../domain/reflection';
 import { daySpec } from '../domain/specs';
 import { habit, reduced } from '../sculpture/engine';
-import { BLANK, TR, renderTraceNow, traceImg, traceKey } from '../sculpture/traces';
+import { BLANK, TR, drawLater, renderTraceNow, traceImg, traceKey } from '../sculpture/traces';
 import { grow, stageEl } from '../stage/stage';
 import { S } from '../state/app';
 import { dayList, visible } from '../state/store';
@@ -22,6 +22,7 @@ export function showDone(entry, shot: string | null, from?) {
     try {
       const url = renderTraceNow(spec);
       if (url) TR.set(key, url);
+      else drawLater(key, () => renderTraceNow(spec));
     } catch (e) {}
   }
   const cells = [...Array(7)]
@@ -31,7 +32,7 @@ export function showDone(entry, shot: string | null, from?) {
         list = dayList(k),
         isT = k === tk;
       return `<div class="dn-day ${isT ? 'is-today' : ''} ${k > tk ? 'is-future' : ''}"><span class="wk-wd">${WD_S[i]}</span><span class="wk-dn num">${fa(j.jd)}</span>
-      <span class="wk-tr" ${isT ? 'id="doneSlot"' : ''}>${isT ? `<span class="wk-empty"></span><img class="tr" alt="" data-hold src="${TR.get(key) || BLANK}" style="opacity:0">` : list.length ? traceImg(daySpec(k)) : '<span class="wk-empty"></span>'}</span></div>`;
+      <span class="wk-tr" ${isT ? 'id="doneSlot"' : ''}>${isT ? `<span class="wk-empty"></span><img class="tr" alt="" data-hold data-tk="${key}" src="${TR.get(key) || BLANK}" style="opacity:0">` : list.length ? traceImg(daySpec(k)) : '<span class="wk-empty"></span>'}</span></div>`;
     })
     .join('');
   const words = entry.emotions.length ? entry.emotions.map((x) => esc(labelOf(x.key))).join('، ') : 'حالی بی‌نام';

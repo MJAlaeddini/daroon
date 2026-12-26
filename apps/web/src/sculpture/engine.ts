@@ -1,7 +1,7 @@
 import { clamp } from '../core/util';
 import { NEU_LABS, lex } from '../domain/lexicon';
 import { DB } from '../state/store';
-import { StoneMotion, type Frame } from '../stone/compose';
+import { StoneMotion, type Frame, type StoneId } from '../stone/compose';
 import { EMOTIONS, EMOTION_IDS, ID_BY_LABEL, type EmotionId } from '../stone/presets';
 import type { Feeling } from '../stone/resolve';
 
@@ -86,8 +86,12 @@ export class Engine {
   }
   /** the colour of the strongest feeling, for the tab bar and the spectrum tint */
   dominantHex(): string | null {
-    let best = null;
+    let best: { id: StoneId; w: number } | null = null;
     for (const s of this.motion.frame().slots) if (s.id !== 'neutral' && (!best || s.w > best.w)) best = s;
-    return best && best.w > 0.2 ? EMOTIONS[best.id as EmotionId].palette.middle : null;
+    if (!best || best.w <= 0.2) return null;
+    /* a painted mix is of equals: the first of its feelings gives the colour, as in a mix of singles */
+    const members = best.id.split('-');
+    const id = EMOTION_IDS.find((x) => members.includes(x));
+    return id ? EMOTIONS[id].palette.middle : null;
   }
 }

@@ -1,7 +1,7 @@
 import { $, $$, clamp, lerp } from '../core/util';
 import { Engine, habit, isDark, isSpectrum, reduced } from '../sculpture/engine';
 import { processTraces } from '../sculpture/traces';
-import { loadArt } from '../stone/art';
+import { artState, loadArt, type Theme } from '../stone/art';
 import { createRenderer, GLStoneRenderer } from '../stone/renderer';
 import { S } from '../state/app';
 
@@ -11,7 +11,9 @@ export const stageEl = $('#stage'),
   canvas = $('#sculpt');
 export const renderer = createRenderer(canvas, true);
 export const usingGL = renderer instanceof GLStoneRenderer;
-void loadArt();
+const ground = (): Theme => (isDark() ? 'dark' : 'light');
+void loadArt(ground());
+engine.motion.artOf = (id) => artState(id, ground());
 export const BLEED = 1.4; /* the canvas extends past its anchor so the halo can fade out completely */
 export const grow = (r) => ({
   left: r.left - (r.width * (BLEED - 1)) / 2,
@@ -23,7 +25,7 @@ export const grow = (r) => ({
    anchor's data-scale asks */
 const ZOOM = 1 / 0.62;
 export function drawStage() {
-  renderer.draw(engine.frame(), { theme: isDark() ? 'dark' : 'light', zoom: (ZOOM * Stage.scale) / BLEED });
+  renderer.draw(engine.frame(), { theme: ground(), zoom: (ZOOM * Stage.scale) / BLEED });
 }
 export const Stage: any = {
   anchor: null,

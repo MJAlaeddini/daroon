@@ -6,7 +6,7 @@ import { clamp, esc, hashStr, uid } from '../core/util';
 import { NEUTRAL_PAL, palFor } from '../domain/lexicon';
 import { aggregate } from '../domain/specs';
 import { reduced } from '../sculpture/engine';
-import { BLANK, TR, renderTraceNow, traceKey } from '../sculpture/traces';
+import { BLANK, TR, drawLater, renderTraceNow, traceKey } from '../sculpture/traces';
 import { stageEl } from '../stage/stage';
 import { S } from '../state/app';
 import { DB, dayList, persist } from '../state/store';
@@ -17,16 +17,20 @@ import { toast } from '../ui/toast';
 /* ═════════════════════════ weekly stories ═════════════════════════
    Written by a language model on the server for signed-in people (net/api.ts); otherwise a plain local summary.
    Saved in DB.stories and, when signed in, on the server too. */
-export function renderArt(spec, dk = 0, size = 360) {
+/** The stone of a story page. Its ground is the page's own, so its painting may still have to load: it is then put in
+    as soon as it can be drawn. */
+function storyArt(spec, dk = 0, cls = '', size = 360): string {
   const k = 'A' + dk + traceKey(spec);
-  if (TR.has(k)) return TR.get(k);
-  let url: string | null = null;
-  try {
-    url = renderTraceNow(spec, size, 0.5, !!dk);
-  } catch (e) {}
-  if (!url) return BLANK; /* the art is still loading; the next render of the page draws it */
-  TR.set(k, url);
-  return url;
+  const draw = () => renderTraceNow(spec, size, 0.5, !!dk);
+  let url: string | null = TR.get(k) ?? null;
+  if (!url) {
+    try {
+      url = draw();
+    } catch (e) {}
+    if (url) TR.set(k, url);
+    else drawLater(k, draw);
+  }
+  return `<img class="st-art ${cls}" alt="" data-tk="${k}" src="${url || BLANK}">`;
 }
 /** A colour at a given OKLab lightness and chroma on the hue of `hex`. A dark warm hue (orange to yellow) reads as
     brown, so as a ground it turns to dusk plum instead, and its own light glows over it like a sunset. */
@@ -105,7 +109,7 @@ export async function weekStory(ws, regen = false) {
   const lk0 = pageLook(null, wk);
   el.innerHTML = storyShell(
     lk0,
-    `<div class="st-page loading"><div class="st-art-box"><img class="st-art breathe" alt="" src="${renderArt(aggregate(list, 'w' + ws), lk0.dk)}"></div>
+    `<div class="st-page loading"><div class="st-art-box">${storyArt(aggregate(list, 'w' + ws), lk0.dk, 'breathe')}</div>
     <div class="st-txt"><p class="st-k">${weekRange(ws)}</p><p class="st-text">دارم هفته‌ات رو مرور می‌کنم…</p><p class="st-note">فقط ردپاها و یادداشت‌های همین هفته خونده می‌شه.</p></div></div>`,
   );
   el.querySelector<HTMLElement>('.st-x').focus();
@@ -176,7 +180,7 @@ export function openStoryView(st, i = 0, el?: HTMLElement) {
         seed: 0.4,
       };
   const last = i === n - 1;
-  const art = `<div class="st-art-box"><img class="st-art" alt="" src="${renderArt(spec, look.dk)}"></div>`;
+  const art = `<div class="st-art-box">${storyArt(spec, look.dk)}</div>`;
   const words = (st.weekKeys || [])
     .slice(0, 3)
     .map((k) => `<span style="--wc:${tone(palFor(k)[0], 0.86, 0.09)}"><i></i>${esc(labelOf(k))}</span>`)

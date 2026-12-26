@@ -14,7 +14,7 @@ The single-file prototype (`docs/prototype/daroon.html`) was split into modules 
 | ------------------------- | --------------------------------------------------------------------------------------------------- |
 | `core/`                   | Small utilities and colour (OKLab)                                                                  |
 | `domain/`                 | Vocabulary and each emotion's form parameters, guided-path questions, a day's emotional composition |
-| `stone/`                  | The emotion stone: the owner's twelve stones (art), how they combine and move, WebGL2 renderer      |
+| `stone/`                  | The emotion stone: the owner's paintings (12 singles, 15 mixes), how they combine and move, WebGL2  |
 | `sculpture/`              | The app's side of the stone: the engine the screens talk to, feelings from words, day/entry marks   |
 | `stage/`                  | The single sculpture that travels between views, and the motion choreography                        |
 | `state/`                  | App state (`S`) and local storage (`DB` in localStorage)                                            |

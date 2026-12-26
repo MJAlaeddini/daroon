@@ -1,14 +1,13 @@
 /* The emotion stone, ready to use: put it on a canvas, tell it which feelings were chosen, and it lives.
  *
- *   await stoneReady();                                 // the twelve stones' art (about 520 KB, once)
+ *   await stoneReady('light');                          // the twelve single stones' art for that ground, once
  *   const stone = new Stone(canvas, { theme: 'light' });
  *   stone.set([{ id: 'sadness' }, { id: 'hope' }]);     // order does not matter
  *   const png = stillPNG([{ id: 'anger' }], 256);        // the same stone, every time
  */
-import { loadArt } from './art';
+import { artState, loadArt } from './art';
 import { EMOTION_IDS, type EmotionId } from './presets';
 import { outlineOf, StoneMotion } from './compose';
-import type { MixMode } from './glsl';
 import { createRenderer, type StoneRenderer, type Theme } from './renderer';
 import { describe as describeIds, type Feeling } from './resolve';
 
@@ -18,8 +17,6 @@ export interface StoneOptions {
   initial?: Feeling[];
   /** follow the system's reduce-motion setting (default) or force it */
   reducedMotion?: boolean;
-  /** how feelings are put together (glsl.ts MixMode); today's mix by default */
-  mix?: MixMode;
 }
 
 const mqReduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -52,10 +49,11 @@ export class Stone {
     this.theme = o.theme ?? 'dark';
     this.zoom = o.zoom ?? 1;
     this.motion = new StoneMotion(o.initial ?? []);
+    this.motion.artOf = (id) => artState(id, this.theme);
     this.forced = o.reducedMotion;
     this.motion.reduced = this.forced ?? !!mqReduce?.matches;
     mqReduce?.addEventListener('change', () => this.setReducedMotion(this.forced));
-    this.r = createRenderer(canvas, false, o.mix ?? 0);
+    this.r = createRenderer(canvas);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
     /* nothing to animate while the stone is scrolled out of view */
@@ -66,7 +64,7 @@ export class Stone {
     this.io.observe(canvas);
     this.resize();
     document.addEventListener('visibilitychange', this.onVis);
-    void loadArt().then(() => {
+    void loadArt(this.theme).then(() => {
       this.paint();
       this.loop();
     });
@@ -82,8 +80,10 @@ export class Stone {
 
   setTheme(theme: Theme): void {
     this.theme = theme;
-    this.paint();
-    this.loop();
+    void loadArt(theme).then(() => {
+      this.paint();
+      this.loop();
+    });
   }
 
   setReducedMotion(on: boolean | undefined): void {
@@ -121,7 +121,8 @@ export class Stone {
       this.motion.update(dt);
       this.odd = !this.odd;
       if (!this.skip || this.odd || !this.drawn) this.paint();
-      if (!this.motion.reduced || this.motion.morphing || !this.drawn) this.raf = requestAnimationFrame(tick);
+      if (!this.motion.reduced || this.motion.morphing || this.motion.waiting || !this.drawn)
+        this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
   }
@@ -151,9 +152,11 @@ export class Stone {
 }
 
 /* ── stills ─────────────────────────────────────────────────────────── */
-const stillCanvases: Partial<Record<MixMode, { canvas: HTMLCanvasElement; r: StoneRenderer }>> = {};
+let stillCanvas: HTMLCanvasElement | null = null;
+let stillR: StoneRenderer | null = null;
 const stillMotion = new StoneMotion();
 stillMotion.reduced = true;
+stillMotion.patient = true;
 
 /** Draw the canonical still of a choice (nothing moving) and return the canvas it is on, or null while the art is
     still loading (await stoneReady() first). Copy it out at once: the next still reuses the same canvas. */
@@ -162,20 +165,19 @@ export function stillCanvasFor(
   size = 256,
   theme: Theme = 'dark',
   zoom = 1,
-  mix: MixMode = 0,
 ): HTMLCanvasElement | null {
-  let s = stillCanvases[mix];
-  if (!s) {
-    const canvas = document.createElement('canvas');
-    s = stillCanvases[mix] = { canvas, r: createRenderer(canvas, true, mix) };
+  if (!stillCanvas) {
+    stillCanvas = document.createElement('canvas');
+    stillR = createRenderer(stillCanvas, true);
   }
-  s.canvas.width = s.canvas.height = size;
+  stillCanvas.width = stillCanvas.height = size;
+  stillMotion.artOf = (id) => artState(id, theme);
   stillMotion.snap(feelings);
-  return s.r.draw(stillMotion.frame(), { theme, zoom }) ? s.canvas : null;
+  return stillR!.draw(stillMotion.frame(), { theme, zoom }) ? stillCanvas : null;
 }
 /** Upload every stone's art to the still renderer in idle moments, one per moment, so the first marks on a page never
     pause it (a texture upload at full size can take a noticeable moment on a slow phone). */
-export function warmStills(): void {
+export function warmStills(theme: Theme): void {
   const ids: EmotionId[] = [...EMOTION_IDS];
   const idle = (f: () => void) =>
     'requestIdleCallback' in globalThis ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 60);
@@ -183,13 +185,13 @@ export function warmStills(): void {
     const id = ids.shift();
     if (!id) return;
     try {
-      stillCanvasFor([{ id }], 8);
+      stillCanvasFor([{ id }], 8, theme);
     } catch {
       /* nothing to warm without WebGL2 */
     }
     idle(next);
   };
-  void loadArt().then(() => idle(next));
+  void loadArt(theme).then(() => idle(next));
 }
 /** The zoom at which a choice's body fills `fill` of a still's half-width by its average reach, so stills of different
     stones carry the same visual weight; never so close that its farthest point leaves the frame. */
@@ -206,8 +208,8 @@ export function stillZoom(feelings: Feeling[], fill = 0.6): number {
   return Math.min(fill / mean, 0.92 / max);
 }
 /** The canonical still as a transparent PNG data URL (empty while the art is loading). */
-export function stillPNG(feelings: Feeling[], size = 256, theme: Theme = 'dark', zoom = 1, mix: MixMode = 0): string {
-  return stillCanvasFor(feelings, size, theme, zoom, mix)?.toDataURL('image/png') ?? '';
+export function stillPNG(feelings: Feeling[], size = 256, theme: Theme = 'dark', zoom = 1): string {
+  return stillCanvasFor(feelings, size, theme, zoom)?.toDataURL('image/png') ?? '';
 }
 
 export { describeIds as describe };

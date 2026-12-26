@@ -181,6 +181,7 @@ function pump(): void {
     const x = c.getContext('2d');
     x?.clearRect(0, 0, px, px);
     if (src) x?.drawImage(src, 0, 0);
+    else if (c.isConnected) queue.push(c); // its painting is still on the way
     requestAnimationFrame(next);
   };
   requestAnimationFrame(next);
@@ -237,4 +238,4 @@ document.addEventListener('click', (e) => {
 paintTheme();
 apply();
 /* the live stone first; the sheets once it has had a moment to start */
-void stoneReady().then(() => setTimeout(renderSheets, 300));
+void stoneReady(theme).then(() => setTimeout(renderSheets, 300));

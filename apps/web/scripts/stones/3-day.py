@@ -73,6 +73,7 @@ def run(f):
     if n[:2] in GUIDE: m=guided(G(L,.8),GUIDE[n[:2]],None)
     elif n[:2] in TRACE: m=trace(G(L,.8),TRACE[n[:2]],.10 if n[:2] in('20','23','24','17') else .06,n[:2] in('01','26'))
     m=(G(m.astype(np.float32),2.5)>.42).astype(np.float32); D=cv2.distanceTransform(m.astype(np.uint8),2,5); M=G(m,1.1)
+    cv2.imwrite(R+'mask/'+n+'.png',(m*255).astype(np.uint8))
     # colour of the glass: the painting's own hue, evened a little so dark folds keep their tint
     sm=G(a*m[...,None],5)/(G(m,5)[...,None]+1e-3); wide=G(a*m[...,None],40)/(G(m,40)[...,None]+1e-3)
     c=a*.55+sm*.45+wide*.12; h=c/(c.max(2,keepdims=True)+1e-3); g=h.mean(2,keepdims=True); h=np.clip(g+(h-g)*.98,0.02,1)*.93+.07

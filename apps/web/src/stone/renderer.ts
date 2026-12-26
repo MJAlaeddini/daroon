@@ -1,11 +1,11 @@
 /* WebGL2 renderer for the emotion stone: one full-screen pass over up to six stones' art (see glsl.ts).
  * Premultiplied output, so it sits on a dark ground as light and on a light ground as tinted glass. */
-import { ART, artImage, OUTLINE_BINS } from './art';
+import { ART, artImage, MIX_IDS, OUTLINE_BINS, type ArtId, type Theme } from './art';
 import type { Frame } from './compose';
-import { stoneFS, STONE_VS, type MixMode } from './glsl';
-import { EMOTION_IDS, type EmotionId } from './presets';
+import { JOIN_FS, STONE_FS, STONE_VS } from './glsl';
+import { EMOTION_IDS } from './presets';
 
-export type Theme = 'dark' | 'light';
+export type { Theme };
 export interface DrawOptions {
   theme: Theme;
   /** 1 shows the whole art square; larger is closer */
@@ -18,8 +18,10 @@ export interface StoneRenderer {
   dispose(): void;
 }
 
-/* outline rows: the twelve stones, then the resting stone (calm's outline) */
-const ROWS: EmotionId[] = [...EMOTION_IDS, 'calm'];
+/* outline rows: the twelve stones, the resting stone (calm's outline), the painted mixes (the order in compose.ts) */
+const ROWS: ArtId[] = [...EMOTION_IDS, 'calm', ...MIX_IDS];
+/** paintings kept on the GPU per canvas, about 6 MB each; the least recently drawn makes room */
+const MAX_TEX = 14;
 
 export class GLStoneRenderer implements StoneRenderer {
   readonly canvas: HTMLCanvasElement;
@@ -27,11 +29,12 @@ export class GLStoneRenderer implements StoneRenderer {
   private prog: WebGLProgram;
   private u: Record<string, WebGLUniformLocation | null> = {};
   private vao: WebGLVertexArrayObject;
-  private tex = new Map<EmotionId, WebGLTexture>();
+  private tex = new Map<string, WebGLTexture>();
+  private join: { prog: WebGLProgram; fb: WebGLFramebuffer } | null = null;
   private outlineTex: WebGLTexture;
   lost = false;
 
-  constructor(canvas: HTMLCanvasElement, preserve = false, mix: MixMode = 0) {
+  constructor(canvas: HTMLCanvasElement, preserve = false) {
     this.canvas = canvas;
     const gl = canvas.getContext('webgl2', {
       alpha: true,
@@ -42,23 +45,9 @@ export class GLStoneRenderer implements StoneRenderer {
     });
     if (!gl) throw new Error('webgl2 unavailable');
     this.gl = gl;
-    this.prog = program(gl, STONE_VS, stoneFS(mix));
+    this.prog = program(gl, STONE_VS, STONE_FS);
     gl.useProgram(this.prog);
-    for (const n of [
-      'uRes',
-      'uZoom',
-      'uOutline',
-      'uRows',
-      'uN',
-      'uA',
-      'uB',
-      'uC',
-      'uM0',
-      'uM1',
-      'uM2',
-      'uWobble',
-      'uDark',
-    ])
+    for (const n of ['uRes', 'uZoom', 'uOutline', 'uRows', 'uN', 'uA', 'uB', 'uM0', 'uM1', 'uM2', 'uWobble', 'uDark'])
       this.u[n] = gl.getUniformLocation(this.prog, n);
     for (let i = 0; i < 6; i++) gl.uniform1i(gl.getUniformLocation(this.prog, `uT${i}`), i);
     gl.uniform1i(this.u.uOutline, 6);
@@ -91,25 +80,69 @@ export class GLStoneRenderer implements StoneRenderer {
     });
   }
 
-  /** the art of a stone as a texture in this context, uploaded the first time it is needed */
-  private texture(id: EmotionId): WebGLTexture | null {
-    const have = this.tex.get(id);
-    if (have) return have;
-    const im = artImage(id);
+  /** the painting of a stone as a texture in this context, uploaded the first time it is needed */
+  private texture(id: ArtId, theme: Theme): WebGLTexture | null {
+    const key = `${theme}/${id}`;
+    const have = this.tex.get(key);
+    if (have) {
+      this.tex.delete(key);
+      this.tex.set(key, have);
+      return have;
+    }
+    const im = artImage(id, theme);
     if (!im) return null;
+    const gl = this.gl;
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    let t = this.blank();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, im);
+    if (theme === 'light') t = this.joined(t, im.naturalWidth / 2, im.naturalHeight);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    this.tex.set(key, t);
+    if (this.tex.size > MAX_TEX) {
+      const [old, o] = this.tex.entries().next().value!;
+      gl.deleteTexture(o);
+      this.tex.delete(old);
+    }
+    return t;
+  }
+  /** an empty texture, bound to unit 7 */
+  private blank(): WebGLTexture {
     const gl = this.gl,
       t = gl.createTexture()!;
     gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D, t);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, im);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    this.tex.set(id, t);
+    return t;
+  }
+  /** a day painting's colour and coverage halves as one premultiplied texture (left bound to unit 7) */
+  private joined(src: WebGLTexture, w: number, h: number): WebGLTexture {
+    const gl = this.gl;
+    if (!this.join) {
+      const prog = program(gl, STONE_VS, JOIN_FS);
+      gl.useProgram(prog);
+      gl.uniform1i(gl.getUniformLocation(prog, 'uSrc'), 0);
+      this.join = { prog, fb: gl.createFramebuffer()! };
+    }
+    const t = this.blank();
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, src);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.join.fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.viewport(0, 0, w, h);
+    gl.useProgram(this.join.prog);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteTexture(src);
+    gl.activeTexture(gl.TEXTURE7);
     return t;
   }
 
@@ -117,13 +150,14 @@ export class GLStoneRenderer implements StoneRenderer {
     const gl = this.gl,
       u = this.u;
     if (this.lost) return false;
-    const texs = fr.slots.map((s) => this.texture(s.art));
+    const texs = fr.slots.map((s) => this.texture(s.art, opts.theme));
+    /* something is still loading: leave what is on the canvas */
+    if (texs.some((t) => !t)) return false;
     const W = this.canvas.width,
       H = this.canvas.height;
     gl.viewport(0, 0, W, H);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    if (texs.some((t) => !t)) return false;
     gl.useProgram(this.prog);
     texs.forEach((t, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
@@ -133,7 +167,6 @@ export class GLStoneRenderer implements StoneRenderer {
     gl.bindTexture(gl.TEXTURE_2D, this.outlineTex);
     const A = new Float32Array(24),
       B = new Float32Array(24),
-      C = new Float32Array(24),
       M0 = new Float32Array(24),
       M1 = new Float32Array(24),
       M2 = new Float32Array(24);
@@ -141,7 +174,6 @@ export class GLStoneRenderer implements StoneRenderer {
       const m = s.moves;
       A.set([s.w, s.band, s.turn, s.row], i * 4);
       B.set([s.center[0], s.center[1], s.desat, 0], i * 4);
-      C.set([s.off[0], s.off[1], s.tension, s.contain], i * 4);
       M0.set([m.scale, m.inner, m.swirl, m.counter], i * 4);
       M1.set([m.rise, m.sway, m.swayPh, m.ripple], i * 4);
       M2.set([m.ripplePh, m.tremor, m.tremorPh, m.glow], i * 4);
@@ -152,7 +184,6 @@ export class GLStoneRenderer implements StoneRenderer {
     gl.uniform1i(u.uN, fr.slots.length);
     gl.uniform4fv(u.uA, A);
     gl.uniform4fv(u.uB, B);
-    gl.uniform4fv(u.uC, C);
     gl.uniform4fv(u.uM0, M0);
     gl.uniform4fv(u.uM1, M1);
     gl.uniform4fv(u.uM2, M2);
@@ -186,6 +217,33 @@ function program(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgr
   return p;
 }
 
+/* a painting with real transparency, for the 2D fallback (the night's light, or the day's two halves) */
+const cutOuts = new Map<string, HTMLCanvasElement>();
+function cutOut(id: ArtId, im: HTMLImageElement, theme: Theme): HTMLCanvasElement {
+  const key = `${theme}/${id}`;
+  const have = cutOuts.get(key);
+  if (have) return have;
+  const n = 512,
+    halves = theme === 'light' ? 2 : 1;
+  const c = document.createElement('canvas');
+  c.width = n * halves;
+  c.height = n;
+  const x = c.getContext('2d', { willReadFrequently: true })!;
+  x.drawImage(im, 0, 0, n * halves, n);
+  const rgb = x.getImageData(0, 0, n, n),
+    cov = halves === 2 ? x.getImageData(n, 0, n, n) : null,
+    d = rgb.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = cov ? cov.data[i] : Math.max(d[i], d[i + 1], d[i + 2]);
+    for (let k = 0; k < 3; k++) d[i + k] = a ? Math.min(255, (d[i + k] * 255) / a) : 0;
+    d[i + 3] = a;
+  }
+  c.width = n;
+  x.putImageData(rgb, 0, 0);
+  cutOuts.set(key, c);
+  return c;
+}
+
 /** Without WebGL2: the strongest stone's art, drawn as it is (no mixing, no motion). */
 export class Canvas2DStoneRenderer implements StoneRenderer {
   readonly canvas: HTMLCanvasElement;
@@ -198,24 +256,26 @@ export class Canvas2DStoneRenderer implements StoneRenderer {
     const x = this.x;
     if (!x) return false;
     const { width: W, height: H } = this.canvas;
-    x.clearRect(0, 0, W, H);
     const top = [...fr.slots].sort((a, b) => b.w - a.w)[0];
-    const im = top && artImage(top.art);
+    const im = top && artImage(top.art, opts.theme);
     if (!im) return false;
+    x.clearRect(0, 0, W, H);
     const s = Math.min(W, H) * (opts.zoom ?? 1);
-    x.globalCompositeOperation = opts.theme === 'dark' ? 'lighter' : 'source-over';
-    x.globalAlpha = opts.theme === 'dark' ? 1 : 0.85;
-    x.drawImage(im, (W - s) / 2 - (top.center[0] * s) / 2, (H - s) / 2 + (top.center[1] * s) / 2, s, s);
-    x.globalCompositeOperation = 'source-over';
-    x.globalAlpha = 1;
+    x.drawImage(
+      cutOut(top.art, im, opts.theme),
+      (W - s) / 2 - (top.center[0] * s) / 2,
+      (H - s) / 2 + (top.center[1] * s) / 2,
+      s,
+      s,
+    );
     return true;
   }
   dispose(): void {}
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, preserve = false, mix: MixMode = 0): StoneRenderer {
+export function createRenderer(canvas: HTMLCanvasElement, preserve = false): StoneRenderer {
   try {
-    return new GLStoneRenderer(canvas, preserve, mix);
+    return new GLStoneRenderer(canvas, preserve);
   } catch (e) {
     console.warn('emotion stone: WebGL2 unavailable, drawing in 2D', e);
     return new Canvas2DStoneRenderer(canvas);

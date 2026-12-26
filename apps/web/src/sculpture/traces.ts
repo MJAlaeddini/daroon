@@ -9,9 +9,15 @@ import { isDark, isSpectrum, toFeelings } from './engine';
 /** Marks show at up to ~60 CSS px; 192 keeps them sharp on 3× screens. */
 export const TRACE_PX = 192;
 export const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-export const TR = new Map<string, string>(),
-  TQ: [string, unknown][] = [],
+export const TR = new Map<string, string>();
+const TQ: [string, () => string | null][] = [],
   TQS = new Set<string>();
+/** Draws a mark as soon as it can be and puts it in every `<img data-tk>` with its key. */
+export function drawLater(k: string, draw: () => string | null): void {
+  if (TQS.has(k)) return;
+  TQS.add(k);
+  TQ.push([k, draw]);
+}
 export const themeKey = () => (isSpectrum() ? 's' : isDark() ? 'd' : 'l');
 export function traceKey(spec) {
   const ids = toFeelings(spec)
@@ -25,10 +31,8 @@ export function traceImg(spec) {
   let src = TR.get(k);
   if (!src) {
     src = BLANK;
-    if (!TQS.has(k)) {
-      TQS.add(k);
-      TQ.push([k, spec]);
-    }
+    const dark = isDark(); // the ground this key is for, even if it changes before the mark is drawn
+    drawLater(k, () => renderTraceNow(spec, TRACE_PX, 0.6, dark));
   }
   return `<img class="tr" alt="" data-tk="${k}" src="${src}" draggable="false">`;
 }
@@ -40,15 +44,21 @@ export function renderTraceNow(spec, size = TRACE_PX, fill = 0.6, dark = isDark(
 }
 export function processTraces() {
   const t0 = performance.now();
+  let waiting = 0;
   while (TQ.length && performance.now() - t0 < 6) {
-    const [k, spec] = TQ[0];
+    const [k, draw] = TQ[0];
     let url: string | null;
     try {
-      url = renderTraceNow(spec);
+      url = draw();
     } catch (e) {
       url = BLANK;
     }
-    if (!url) return; /* the art is still loading: try again next frame */
+    if (!url) {
+      /* its painting is still loading: the others go first, and it is tried again next frame */
+      if (++waiting >= TQ.length) return;
+      TQ.push(TQ.shift()!);
+      continue;
+    }
     TQ.shift();
     TQS.delete(k);
     TR.set(k, url);
