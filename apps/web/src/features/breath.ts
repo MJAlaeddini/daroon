@@ -85,6 +85,8 @@ export async function breatheIn(from: HTMLElement, colour: string, arrive: () =>
   if (my !== turn) return;
   engine.enter = { x: p.x, y: p.y, back: false };
   arrive();
+  // the page may have changed meanwhile: then nothing entered, and the next change is an ordinary one
+  engine.enter = null;
 }
 /** Takes `to`'s word back out of the stone: `leave` changes the stone, and the drop returns to the word after it. */
 export async function breatheOut(to: HTMLElement, colour: string, leave: () => void): Promise<void> {
@@ -95,6 +97,7 @@ export async function breatheOut(to: HTMLElement, colour: string, leave: () => v
   if (my !== turn) return;
   engine.enter = { x: p.x, y: p.y, back: true };
   leave();
+  engine.enter = null;
   await wait(OUT_DELAY);
   if (my !== turn || !to.isConnected) return;
   drop(
