@@ -58,6 +58,10 @@ export const api = {
   verifyCode: (email: string, code: string, name?: string) =>
     call<{ account: Account }>('POST', '/auth/email/verify', { email, code, name }),
   google: (credential: string) => call<{ account: Account }>('POST', '/auth/google', { credential }),
+  resetPassword: (email: string, code: string, password: string) =>
+    call<{ account: Account }>('POST', '/auth/password/reset', { email, code, password }),
+  addEmail: (email: string, code: string) => call<{ account: Account }>('PUT', '/me/email', { email, code }),
+  rename: (name: string) => call<{ account: Account }>('PATCH', '/me', { name }),
   logout: () => call<void>('POST', '/auth/logout'),
   me: () => call<{ account: Account }>('GET', '/me'),
   deleteAccount: () => call<void>('DELETE', '/me'),

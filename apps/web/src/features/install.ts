@@ -40,7 +40,7 @@ const MENU =
 
 function installHTML(): string {
   const p = platform();
-  const top = `<div class="sheet-top"><h2 class="ed" style="font-size:24px" tabindex="-1" data-autofocus>درون روی گوشیت</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>`;
+  const top = `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>درون روی گوشیت</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>`;
   const intro =
     '<p class="fine">بذارش روی صفحه‌ی اصلی؛ مثل یه برنامه، تمام‌صفحه باز می‌شه و ردپاهات همون‌جا می‌مونن.</p>';
   const later = '<button class="quiet" data-act="closeSheet">فعلاً توی مرورگر ادامه می‌دم</button>';

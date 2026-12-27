@@ -8,11 +8,16 @@ async function enter(page: Page, user: string, password: string, name = '') {
   if (name) {
     await page.click('.auth-more [data-act=loginSignup]');
     await settle(page, 300);
-    await page.fill('#loginName', name);
   }
   await page.fill('#loginUser', user);
   await page.fill('#loginPw', password);
   await page.click('[data-form=loginPassword] .primary');
+  // a new account is asked for a name once it is made
+  if (name) {
+    await page.fill('#loginName', name);
+    await page.click('[data-form=loginName] .primary');
+    await expect(page.locator('#layer .sheet')).toHaveCount(0);
+  }
   await expect.poll(() => page.evaluate('__daroon.DB.account?.username ?? null'), { timeout: 15_000 }).toBe(user);
   await expect.poll(() => page.evaluate('__daroon.S.view')).toBe('today');
 }

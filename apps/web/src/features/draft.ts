@@ -9,7 +9,7 @@ import { showDone } from '../ui/done';
 import { go, renderView } from '../ui/render';
 import { openDaySheet } from '../ui/sheets';
 import { toast } from '../ui/toast';
-import { guideBody, guideStepLabel } from '../views/guide';
+import { guideBody, guideProgress } from '../views/guide';
 
 /* ═════════════════════════ actions ═════════════════════════ */
 export function itemFor(key) {
@@ -44,7 +44,7 @@ export function swapGuide() {
   void b.offsetWidth;
   b.innerHTML = guideBody();
   b.classList.add('swap');
-  $('#gstep').textContent = guideStepLabel();
+  $('#gstep').innerHTML = guideProgress();
   syncEngine();
   requestAnimationFrame(() => b.querySelector('[data-autofocus]')?.focus({ preventScroll: true }));
   if (!isWide()) window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });

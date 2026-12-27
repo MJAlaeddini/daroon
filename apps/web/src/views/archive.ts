@@ -20,7 +20,7 @@ import {
 } from '@daroon/shared';
 import { esc } from '../core/util';
 import { NEUTRAL_PAL, palFor } from '../domain/lexicon';
-import { daySpec, entrySpec } from '../domain/specs';
+import { aggregate, daySpec, entrySpec } from '../domain/specs';
 import { traceImg } from '../sculpture/traces';
 import { S, isWide } from '../state/app';
 import { DB, dayList } from '../state/store';
@@ -123,9 +123,35 @@ export function monthHTML() {
       list = dayList(k),
       named = list.some((e) => e.emotions.length);
     cells += `<button class="day ${list.length ? 'has' : ''} ${k === tk ? 'is-today' : ''} ${k === A.sel ? 'is-sel' : ''} ${k > tk ? 'is-future' : ''} ${list.length && !named ? 'is-unnamed' : ''}" data-day="${k}" aria-label="${dayLabel(k, list)}" aria-pressed="${k === A.sel}" ${k === tk ? 'aria-current="date"' : ''} tabindex="${k === A.sel || (d === 1 && !A.sel.startsWith(first.slice(0, 7))) ? 0 : -1}" style="${dayTint(k)}">
-      <span class="dn">${fa(d)}</span><span class="trw"><span class="aura" aria-hidden="true"></span>${list.length ? traceImg(daySpec(k)) : ''}</span></button>`;
+      <span class="aura" aria-hidden="true"></span><span class="dn">${fa(d)}</span><span class="trw">${list.length ? traceImg(daySpec(k)) : ''}</span></button>`;
   }
-  return `<div class="cal-wd" aria-hidden="true">${WD_S.map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid" id="calGrid" role="group" aria-label="روزهای ${J_MONTHS[j.jm - 1]} ${fa(j.jy)}">${cells}</div>`;
+  return `<div class="cal-wd" aria-hidden="true">${WD_S.map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid" id="calGrid" role="group" aria-label="روزهای ${J_MONTHS[j.jm - 1]} ${fa(j.jy)}">${cells}</div>${isWide() ? '' : monthSum(j.jy, j.jm) + dayCardHTML(A.sel)}`;
+}
+/** The month in a sentence: how many of its days hold a check-in, and what came up most. */
+function monthSum(jy: number, jm: number): string {
+  const days = Array.from({ length: jMonthLen(jy, jm) }, (_, i) => keyOfJ(jy, jm, i + 1)),
+    held = days.filter((k) => dayList(k).length).length;
+  if (!held) return `<p class="msum">${days[0] > todayKey() ? 'این ماه هنوز نیومده.' : 'این ماه ردپایی نداره.'}</p>`;
+  const top = aggregate(days.flatMap(dayList), days[0]).items.slice(0, 2);
+  return `<p class="msum">${fa(held)} روزِ ${J_MONTHS[jm - 1]} ردپا داره${top.length ? `؛ بیشتر از همه ${top.map((x) => `«${esc(labelOf(x.key))}»`).join(' و ')}` : ''}.</p>`;
+}
+/** The chosen day under the month: its stone, its date and its feelings; a touch opens the day. */
+function dayCardHTML(k: string): string {
+  const list = dayList(k),
+    tk = todayKey(),
+    j = jOfKey(k),
+    rel = k === tk ? 'امروز، ' : k === keyAdd(tk, -1) ? 'دیروز، ' : '',
+    words = [...new Set(list.flatMap((e) => e.emotions.map((x) => labelOf(x.key))))];
+  const line = !list.length
+    ? k > tk
+      ? 'این روز هنوز نیومده.'
+      : 'ردپایی نداره.'
+    : words.length
+      ? words.slice(0, 4).map(esc).join('، ')
+      : 'حالی بی‌نام';
+  return `<button class="mday" data-act="openDay" data-k="${k}">
+    <span class="trw">${list.length ? traceImg(daySpec(k)) : '<span class="wk-empty"></span>'}</span>
+    <span class="mday-t"><b>${rel}${WD[wdIndex(k)]} ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}</b><small>${line}</small></span>${IC.next}</button>`;
 }
 export function weekHTML() {
   const A = S.arch,
@@ -138,7 +164,7 @@ export function weekHTML() {
         list = dayList(k),
         named = list.some((e) => e.emotions.length);
       return `<button class="wpill ${list.length ? 'has' : ''} ${k === A.sel ? 'is-sel' : ''} ${k === tk ? 'is-today' : ''} ${k > tk ? 'is-future' : ''} ${list.length && !named ? 'is-unnamed' : ''}" data-day="${k}" aria-label="${dayLabel(k, list)}" aria-pressed="${k === A.sel}" tabindex="${k === A.sel ? 0 : -1}" style="${dayTint(k)}">
-      <span class="wk-wd">${WD_S[i]}</span><span class="wk-dn num">${fa(j.jd)}</span><span class="trw"><span class="aura" aria-hidden="true"></span>${list.length ? traceImg(daySpec(k)) : '<span class="wk-empty"></span>'}</span></button>`;
+      <span class="aura" aria-hidden="true"></span><span class="wk-wd">${WD_S[i]}</span><span class="wk-dn num">${fa(j.jd)}</span><span class="trw">${list.length ? traceImg(daySpec(k)) : '<span class="wk-empty"></span>'}</span></button>`;
     })
     .join('');
   const all = days.flatMap(dayList),
@@ -191,7 +217,7 @@ export function dayHeroHTML(k: string) {
   const meta = dayMeta(list) || (k > tk ? 'این روز هنوز نیومده.' : 'ردپایی نداره.');
   return `<section class="wk2-day" aria-label="${fmtDay(k)}">
     <div class="wk2-stage"><div class="anchor-day" data-anchor data-scale=".5"></div></div>
-    <h2 class="wk2-title" aria-live="polite">${WD[wdIndex(k)]}، ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}${rel ? `<span class="rel">${rel}</span>` : ''}</h2>
+    <h2 class="wk2-title" aria-live="polite"><span>${WD[wdIndex(k)]}، ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}</span>${rel ? `<span class="rel">${rel}</span>` : ''}</h2>
     <p class="wk2-meta">${meta}</p></section>`;
 }
 export function ringGrad(days) {
@@ -267,7 +293,7 @@ export function entryDetailHTML(e, back = false) {
       ? `<span class="ed-pager"><button class="ib" data-act="entGo" data-d="-1" aria-label="ردپای قبلی" ${i <= 0 ? 'disabled' : ''}>${IC.prev}</button><span class="num" aria-live="polite">${fa(i + 1)} از ${fa(n)}</span><button class="ib" data-act="entGo" data-d="1" aria-label="ردپای بعدی" ${i >= n - 1 ? 'disabled' : ''}>${IC.next}</button></span>`
       : '<span></span>';
   return `<div class="sheet-top ed-top">${back ? `<button class="back" data-act="entBack">${IC.back}روز</button>` : '<span></span>'}${pager}<button class="quiet" data-act="closeSheet">بستن</button></div>
-    <div class="sheet-scroll ed">
+    <div class="sheet-scroll edv">
       <div class="ed-stage"><div class="anchor-ent" data-anchor data-over data-scale=".5"></div></div>
       <div class="ed-info">
         <h2 class="ed-title" tabindex="-1" data-autofocus>${WD[wdIndex(e.day)]}، ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}<span class="ed-time">ساعت <span class="num">${t}</span></span></h2>

@@ -82,7 +82,8 @@ export function renderView({ quiet = false, slide = 0 } = {}) {
   after(el, quiet);
   requestAnimationFrame(() => {
     pickAnchor();
-    if (!quiet) {
+    // an open sheet keeps the focus
+    if (!quiet && !S.sheet) {
       const f = el.querySelector<HTMLElement>('[data-autofocus]');
       f && f.focus({ preventScroll: true });
     }
@@ -149,6 +150,7 @@ export function refreshExplore({ stone = true } = {}) {
   const f = $('#field');
   if (!f) return;
   const full = S.draft.items.length >= 3;
+  f.dataset.n = String(S.draft.items.length);
   $$('.word', f).forEach((w) => {
     const on = S.draft.items.some((x) => x.key === w.dataset.key || x.parent === w.dataset.key);
     w.setAttribute('aria-pressed', String(on));

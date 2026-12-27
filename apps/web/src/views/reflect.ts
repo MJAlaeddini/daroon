@@ -32,9 +32,12 @@ export function askQ(): MeaningQ {
   return pickQuestion(d.scenes, DB.entries.filter((e) => e.meaning && !e.deletedAt).length);
 }
 
-/** Five short bars: the words, then the four steps here (`i` is the current one, 0 = the words). */
-export function progressBar(i: number): string {
-  return `<span class="r-prog" role="img" aria-label="مرحله‌ی ${fa(i + 1)} از ${fa(5)}">${[0, 1, 2, 3, 4]
+/** Short bars, one per step: the words, then the four steps here (`i` is the current one, 0 = the words). */
+export function progressBar(i: number, n = 5): string {
+  return `<span class="r-prog" role="img" aria-label="مرحله‌ی ${fa(i + 1)} از ${fa(n)}">${Array.from(
+    { length: n },
+    (_, k) => k,
+  )
     .map((k) => `<i class="${k < i ? 'past' : k === i ? 'now' : ''}"></i>`)
     .join('')}</span>`;
 }

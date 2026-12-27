@@ -1,81 +1,112 @@
 import { reduced } from '../sculpture/engine';
-import { Stage } from '../stage/stage';
+import { Stage, engine } from '../stage/stage';
 
-/* A word breathed into the stone, and back out again (the feeling picker). The word lifts from its place in its own
-   colour, is drawn into the middle of the stone and fades as it shrinks; the stone takes the feeling as it arrives.
-   Taking a word out plays it backwards, a little faster. The flying copy lives outside #views, on its own layer, so it
-   never counts as text over the sculpture and is never caught in a page change. */
+/* A word given to the stone, and taken back (the feeling picker). The word stays where it is; a drop of light in its
+   colour leaves it, crosses to the side of the stone that faces the word, and from that very point the feeling spreads
+   through the body as a wave (src/stone, `Entry`). Taking a word back runs the wave out the same way first, and the drop
+   returns to the word. The drop lives outside #views, on its own layer, so it is never caught in a page change. */
 
-const IN_MS = 640;
-const OUT_MS = 480;
-/** how far into the flight the stone takes the word: as it reaches the stone's middle, not after it has vanished */
-export const ARRIVE = 0.62;
+const IN_MS = 340;
+/** the drop is at the stone's edge a little before it has faded, and the wave starts there */
+const LAND_MS = 295;
+const OUT_DELAY = 330;
+const OUT_MS = 380;
+/** a change still under way when the next word is touched runs this much faster, for at most this long */
+const HURRY = 3;
+const HURRY_MS = 700;
 
-function flyer(from: HTMLElement, label: string, colour: string): { el: HTMLElement; fx: number; fy: number } {
+/** the word touched last; an earlier one still on its way leaves the stone to it */
+let turn = 0;
+
+interface Path {
+  /** the word's middle and the point of the stone that faces it, in px */
+  word: [number, number];
+  edge: [number, number];
+  /** the same direction in the stone's own units, y up, just outside its body */
+  x: number;
+  y: number;
+}
+function pathTo(from: HTMLElement): Path | null {
+  const s = Stage.rect,
+    a = Stage.anchor?.getBoundingClientRect();
+  if (!s || !a || !Stage.shown) return null;
   const r = from.getBoundingClientRect(),
-    cs = getComputedStyle(from);
-  const el = document.createElement('span');
-  el.className = 'breath';
-  el.setAttribute('aria-hidden', 'true');
-  el.textContent = label;
-  el.style.cssText = `font-size:${cs.fontSize};font-family:${cs.fontFamily};color:${colour};text-shadow:0 0 18px ${colour}`;
-  document.body.append(el);
-  return { el, fx: r.left + r.width / 2, fy: r.top + r.height / 2 };
+    word: [number, number] = [r.left + r.width / 2, r.top + r.height / 2],
+    cx = s.x + s.w / 2,
+    cy = s.y + s.h / 2,
+    d = Math.hypot(word[0] - cx, word[1] - cy) || 1,
+    ux = (word[0] - cx) / d,
+    uy = (word[1] - cy) / d,
+    edge = a.width * Stage.scale * 0.54;
+  return { word, edge: [cx + ux * edge, cy + uy * edge], x: ux * 0.8, y: -uy * 0.8 };
 }
-function stoneMiddle(): [number, number] | null {
-  const s = Stage.rect;
-  return s && Stage.shown ? [s.x + s.w / 2, s.y + s.h / 2] : null;
-}
-const at = (x: number, y: number, s: number) => `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${s})`;
+const at = ([x, y]: [number, number], s: number, dy = 0) =>
+  `translate(${x}px, ${y + dy}px) translate(-50%, -50%) scale(${s})`;
 
-/** Breathes `from`'s word into the stone. `arrive` runs as it reaches the stone (at once without motion). */
-export function breatheIn(from: HTMLElement, label: string, colour: string, arrive: () => void): void {
-  const mid = stoneMiddle();
-  if (reduced() || !mid) return arrive();
-  const { el, fx, fy } = flyer(from, label, colour);
-  const [tx, ty] = mid;
-  const a = el.animate(
-    [
-      { transform: at(fx, fy, 1), opacity: 1, filter: 'blur(0px)', easing: 'cubic-bezier(0, 0, 0.2, 1)' },
-      {
-        transform: at(fx, fy - 12, 1.14),
-        opacity: 1,
-        filter: 'blur(0px)',
-        offset: 0.24,
-        easing: 'cubic-bezier(0.55, 0, 0.75, 0.1)',
-      },
-      { transform: at(tx, ty, 0.3), opacity: 0, filter: 'blur(3px)' },
-    ],
-    { duration: IN_MS, fill: 'forwards' },
-  );
-  let done = false;
-  const land = () => {
-    if (!done) ((done = true), arrive());
-  };
-  setTimeout(land, IN_MS * ARRIVE);
-  a.finished.then(
-    () => el.remove(),
-    () => el.remove(),
-  );
-  a.finished.then(land, land);
+function drop(colour: string, frames: Keyframe[], opts: KeyframeAnimationOptions): void {
+  const el = document.createElement('span');
+  el.className = 'drop';
+  el.setAttribute('aria-hidden', 'true');
+  el.style.setProperty('--wf', colour);
+  document.body.append(el);
+  const end = () => el.remove();
+  el.animate(frames, { ...opts, fill: 'both' }).finished.then(end, end);
 }
-/** Draws a word out of the stone back to `to`, which stays hidden until the word has landed on it. */
-export function breatheOut(to: HTMLElement, label: string, colour: string): void {
-  const mid = stoneMiddle();
-  if (reduced() || !mid) return;
-  const { el, fx, fy } = flyer(to, label, colour);
-  const [tx, ty] = mid;
-  to.classList.add('landing');
-  const a = el.animate(
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Lets a change that is still travelling finish, quickly, so two never cross in the middle of the stone. */
+async function settle(my: number): Promise<void> {
+  const t0 = performance.now();
+  while (engine.motion.morphing && my === turn && performance.now() - t0 < HURRY_MS) {
+    engine.motion.speed = HURRY;
+    await wait(30);
+  }
+  engine.motion.speed = 1;
+}
+
+/** Gives `from`'s word to the stone. `arrive` runs as the drop lands (at once without motion); the stone's next change
+    then enters where it landed. */
+export async function breatheIn(from: HTMLElement, colour: string, arrive: () => void): Promise<void> {
+  const my = ++turn,
+    p = pathTo(from);
+  if (reduced() || !p) return arrive();
+  await settle(my);
+  if (my !== turn) return;
+  drop(
+    colour,
     [
-      { transform: at(tx, ty, 0.3), opacity: 0, filter: 'blur(3px)' },
-      { transform: at(fx, fy, 1), opacity: 1, filter: 'blur(0px)' },
+      { transform: at(p.word, 0.4), opacity: 0 },
+      { transform: at(p.word, 1, -8), opacity: 1, offset: 0.28, easing: 'cubic-bezier(0.45, 0, 0.75, 0.4)' },
+      { transform: at(p.edge, 0.9), opacity: 1, offset: 0.86 },
+      { transform: at(p.edge, 2.2), opacity: 0 },
     ],
-    { duration: OUT_MS, easing: 'cubic-bezier(0, 0, 0.2, 1)', fill: 'forwards' },
+    { duration: IN_MS },
   );
-  const end = () => {
-    to.classList.remove('landing');
-    el.remove();
-  };
-  a.finished.then(end, end);
+  await wait(LAND_MS);
+  if (my !== turn) return;
+  engine.enter = { x: p.x, y: p.y, back: false };
+  arrive();
+  // the page may have changed meanwhile: then nothing entered, and the next change is an ordinary one
+  engine.enter = null;
+}
+/** Takes `to`'s word back out of the stone: `leave` changes the stone, and the drop returns to the word after it. */
+export async function breatheOut(to: HTMLElement, colour: string, leave: () => void): Promise<void> {
+  const my = ++turn,
+    p = pathTo(to);
+  if (reduced() || !p) return leave();
+  await settle(my);
+  if (my !== turn) return;
+  engine.enter = { x: p.x, y: p.y, back: true };
+  leave();
+  engine.enter = null;
+  await wait(OUT_DELAY);
+  if (my !== turn || !to.isConnected) return;
+  drop(
+    colour,
+    [
+      { transform: at(p.edge, 0.5), opacity: 0 },
+      { opacity: 1, offset: 0.3 },
+      { transform: at(p.word, 0.8), opacity: 0 },
+    ],
+    { duration: OUT_MS, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)' },
+  );
 }

@@ -1,3 +1,4 @@
+import { todayKey } from '@daroon/shared';
 import { clamp, hashStr } from '../core/util';
 import { dayList } from '../state/store';
 
@@ -31,3 +32,8 @@ export const entrySpec = (e) => ({
   neutral: e.emotions.length ? 0 : 1,
   seed: hashStr(e.id) / 4294967296,
 });
+/** What today's own check-ins hold so far (the samples of the browser tests don't count), or null before the first. */
+export function todaySoFar() {
+  const own = dayList(todayKey()).filter((e) => !e.demo);
+  return own.length ? aggregate(own, todayKey()) : null;
+}

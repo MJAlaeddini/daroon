@@ -1,9 +1,8 @@
-import { fa } from '@daroon/shared';
+import { fa, todayKey } from '@daroon/shared';
 import { $, $$, esc } from '../core/util';
 import { ApiError, api } from '../net/api';
 import { isDark } from '../sculpture/engine';
 import { resetSync, syncNow } from './sync';
-import { NEUTRAL_PAL, palFor } from '../domain/lexicon';
 import { S } from '../state/app';
 import { DB, persist, reindex, visible } from '../state/store';
 import { IC } from '../ui/icons';
@@ -12,44 +11,34 @@ import { closeSheet, openSheet } from '../ui/sheets';
 import { toast } from '../ui/toast';
 
 /* account */
+/** What someone is called: the name they chose, or their username until they do. */
+export const accountName = (): string =>
+  DB.account?.name || DB.account?.username || DB.account?.email?.split('@')[0] || '';
 export function initials(n) {
   n = (n || '').trim();
   return n ? n[0] : '';
 }
 export function avatarHTML(size = 34) {
-  const top = patternTopKey(),
-    pal = top ? palFor(top) : NEUTRAL_PAL;
   const inner = DB.account
-    ? `<span class="av-l">${esc(initials(DB.account.name))}</span>`
+    ? `<span class="av-l">${esc(initials(accountName()))}</span>`
     : '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.5 19.5c1.3-3.3 3.8-5 6.5-5s5.2 1.7 6.5 5"/></svg>';
-  return `<span class="avatar" style="width:${size}px;height:${size}px;--c0:${pal[0]};--c1:${pal[1]};--c2:${pal[2]}">${inner}</span>`;
-}
-export function patternTopKey() {
-  const c = new Map();
-  visible().forEach((e) => e.emotions.forEach((x) => c.set(x.key, (c.get(x.key) || 0) + 1)));
-  let b = null,
-    n = 0;
-  c.forEach((v, k) => {
-    if (v > n) {
-      n = v;
-      b = k;
-    }
-  });
-  return b;
+  return `<span class="avatar" style="width:${size}px;height:${size}px">${inner}</span>`;
 }
 export function refreshAvatar() {
   const b = $('#avatarBtn');
   if (b) {
     b.innerHTML = avatarHTML();
-    b.setAttribute('aria-label', DB.account ? `حساب ${DB.account.name} و تنظیمات` : 'ورود و تنظیمات');
+    b.setAttribute('aria-label', DB.account ? `حساب ${accountName()} و تنظیمات` : 'ورود و تنظیمات');
   }
 }
 /* ═════════════════════════ sign-in ═════════════════════════
    Nobody has to make an account to start: the welcome page goes straight into the app, and after the first
-   check-in a sheet offers to keep the traces («نگهش داریم؟»). An account is a name to be called by (Persian), a
-   username to sign in with (Latin) and a password; nothing to wait for, no mail server needed. A six-digit code by
-   email is offered where the server can send one, and Google where it has a client id.
-   Sheet steps: password (sign up / sign in) · email → code · google. */
+   check-in a sheet offers to keep the traces («نگهش داریم؟»). An account is a username (Latin) and a password; nothing to
+   wait for, no mail server needed. What to be called (Persian) is asked after it is made, and can be skipped. A six-digit
+   code by email is offered where the server can send one, and Google where it has a client id. A forgotten password is
+   replaced with a code to an address the person added to the account themselves.
+   Sheet steps: password (sign up / sign in) → name · email → code (to sign in, to reset, or to add the address) · google.
+   Every field has a line of its own underneath for what it has to say, so nothing moves when it speaks. */
 export const authCfg = { google: null as string | null, email: true, known: false, online: false };
 export async function loadAuthConfig() {
   try {
@@ -74,27 +63,30 @@ function showAltWays() {
     p.hidden = !authCfg.google && !authCfg.email;
   });
 }
-/** The way-in buttons, the same on the welcome page and on the account page. */
+/** The way in on the account page; the other ways to sign in are behind «حساب دارم». */
 export function authButtonsHTML() {
   return `<button class="primary auth-main" data-act="loginSignup">ساختن حساب</button>
-    <button class="gbtn" data-act="loginPassword">حساب دارم؛ ورود</button>
-    ${altWaysHTML()}`;
+    <button class="quiet" data-act="loginPassword">حساب دارم</button>`;
 }
 function altWaysHTML() {
   return `<p class="auth-alt"${authCfg.google || authCfg.email ? '' : ' hidden'}><span>یا با</span>
     <button class="link" data-act="loginEmail"${authCfg.email ? '' : ' hidden'}>کد ایمیلی</button>
     <button class="link" data-act="loginGoogle"${authCfg.google ? '' : ' hidden'}>Google</button></p>`;
 }
+type Step = 'password' | 'name' | 'email' | 'code' | 'google';
+type Purpose = 'login' | 'reset' | 'add';
 const login = {
-  step: 'password',
+  step: 'password' as Step,
   mode: 'signup' as 'signup' | 'login',
   /** opened on its own after a check-in: «نگهش داریم؟» with «بعداً», instead of «ساختن حساب» */
   keep: false,
+  /** what a code by email is for */
+  purpose: 'login' as Purpose,
+  /** the name step comes right after an account is made, or later from the account page */
+  fresh: false,
   email: '',
-  name: '',
   user: '',
   err: '',
-  busy: false,
 };
 const USERNAME = /^[a-z0-9._]{3,24}$/;
 const errText = (e, invalid = 'این نشونی ایمیل درست به نظر نمی‌رسه.') =>
@@ -111,83 +103,157 @@ const errText = (e, invalid = 'این نشونی ایمیل درست به نظر
           google_invalid: 'ورود با Google انجام نشد.',
           username_taken: 'این نام کاربری رو کس دیگه‌ای برداشته؛ یکی دیگه امتحان کن.',
           login_wrong: 'نام کاربری یا رمز درست نیست.',
+          no_account: 'این ایمیل به هیچ حسابی وصل نیست.',
+          email_taken: 'این ایمیل مال یه حساب دیگه‌ست.',
         }[e.code] || 'یه چیزی درست پیش نرفت. دوباره امتحان کن.';
-export function loginSheetHTML() {
-  const top = (t) =>
-    `<div class="sheet-top"><h2 class="ed" style="font-size:24px" tabindex="-1" data-autofocus>${t}</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>`;
-  const err = login.err ? `<p class="auth-err" role="alert">${esc(login.err)}</p>` : '';
-  if (login.step === 'password') {
-    const up = login.mode === 'signup';
-    /* labels sit above their fields on the right; hints are Persian and read from the right; what is typed in the
-       Latin fields runs left to right but stays against the right edge (auth.css) */
-    return `${top(up ? (login.keep ? 'نگهش داریم؟' : 'ساختن حساب') : 'خوش برگشتی')}<div class="sheet-scroll set auth">
-    <p class="auth-lead">${up ? 'با یه حساب، ردپاهات گم نمی‌شن.' : 'ردپاهات منتظرتن.'}</p>
-    <form class="authform" data-form="loginPassword" novalidate>
-      ${up ? `<label for="loginName">اسمت</label><input class="inp" id="loginName" name="name" maxlength="24" autocomplete="given-name" placeholder="مثلاً یحیی" value="${esc(login.name)}">` : ''}
-      <label for="loginUser">نام کاربری</label>
-      <input class="inp latin" id="loginUser" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="24" placeholder="${up ? 'با حروف انگلیسی، مثلاً yahya' : 'با حروف انگلیسی'}" value="${esc(login.user)}" required>
-      <p class="auth-msg" id="userMsg" aria-live="polite"></p>
-      <div class="auth-sug" id="userSug" hidden></div>
-      <label for="loginPw">رمز</label>
-      <div class="pw"><input class="inp latin" id="loginPw" name="password" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" maxlength="128" placeholder="${up ? 'دست‌کم ۸ حرف' : 'رمزت'}" required>
-        <button type="button" class="pw-eye" data-act="pwToggle" aria-label="نمایش رمز" aria-pressed="false">${IC.eye}</button></div>
-      ${up ? '<div class="pw-bars" id="pwBars" aria-hidden="true"><i></i><i></i><i></i></div>' : ''}
-      <p class="auth-msg" id="pwMsg" aria-live="polite"></p>
-      <p class="auth-err" id="authErr" role="alert" hidden></p>
-      <button class="primary" type="submit">${up ? (login.keep ? 'نگه دار' : 'ساختن حساب') : 'ورود'}</button></form>
-    <div class="auth-more">${up && login.keep ? '<button class="quiet" data-act="closeSheet">بعداً</button>' : ''}<button class="quiet" data-act="${up ? 'loginPassword' : 'loginSignup'}">${up ? 'حساب دارم' : 'حساب ندارم؛ یکی بسازم'}</button></div>
-    ${altWaysHTML()}</div>`;
+interface Field {
+  id: string;
+  label: string;
+  /** everything else the input carries */
+  attrs: string;
+  /** what its line says while there is nothing to answer */
+  hint?: string;
+  password?: boolean;
+  after?: string;
+}
+/** A field: its label, itself, and a line kept free underneath for what it has to say (read out with the field). */
+const field = (f: Field) => {
+  const input = `<input class="inp${f.password ? ' latin' : ''}" id="${f.id}" ${f.attrs} aria-describedby="${f.id}Msg">`;
+  return `<div class="fld"><label for="${f.id}">${f.label}</label>${
+    f.password
+      ? `<div class="pw">${input}<button type="button" class="pw-eye" data-act="pwToggle" aria-label="نمایش رمز" aria-pressed="false">${IC.eye}</button></div>`
+      : input
+  }<p class="auth-msg" id="${f.id}Msg" aria-live="polite" data-hint="${f.hint ?? ''}">${f.hint ?? ''}</p>${f.after ?? ''}</div>`;
+};
+const newPasswordField = (label: string) =>
+  field({
+    id: 'loginPw',
+    label,
+    password: true,
+    attrs:
+      'name="password" type="password" autocomplete="new-password" enterkeyhint="done" maxlength="128" placeholder="دست‌کم ۸ حرف" required',
+    hint: login.mode === 'signup' && login.step === 'password' ? 'یادت بمونه؛ بدون ایمیل برنمی‌گرده.' : '',
+  });
+/** The welcome of each step: a title and one sentence. */
+function stepText(): [title: string, lead: string] {
+  const mail = `<bdi dir="ltr">${esc(login.email)}</bdi>`;
+  switch (login.step) {
+    case 'name':
+      return login.fresh
+        ? ['چی صدات کنیم؟', 'حسابت ساخته شد. این اسم رو فقط خودت می‌بینی.']
+        : ['چی صدات کنیم؟', 'این اسم رو فقط خودت می‌بینی.'];
+    case 'google':
+      return ['ورود با Google', 'فقط اسم و نشونی ایمیلت به درون داده می‌شه.'];
+    case 'code':
+      return ['کد رو بنویس', `یه کد شش‌رقمی به ${mail} فرستادیم.`];
+    case 'email':
+      if (login.purpose === 'add')
+        return ['ایمیلت رو اضافه کن', 'اگه رمزت یادت رفت، با همین ایمیل یه رمز تازه می‌سازی.'];
+      if (login.purpose === 'login') return ['ورود با ایمیل', 'یه کد شش‌رقمی برات می‌فرستیم. رمز لازم نیست.'];
+      return authCfg.email
+        ? ['رمز تازه', 'ایمیلی رو بنویس که توی تنظیمات به حسابت اضافه کردی؛ یه کد برات می‌فرستیم.']
+        : [
+            'رمزت یادت رفته؟',
+            'درون فعلاً ایمیل نمی‌فرسته و برای همین رمز رو نمی‌تونه برگردونه. ولی ردپاهات روی دستگاهی که قبلاً باهاش وارد شدی هستن؛ اون‌جا یه حساب تازه بساز تا همراهش بیان.',
+          ];
+    default:
+      return login.mode === 'signup'
+        ? [login.keep ? 'نگهش داریم؟' : 'ساختن حساب', 'با یه حساب، ردپاهات گم نمی‌شن.']
+        : ['خوش برگشتی', 'ردپاهات منتظرتن.'];
   }
+}
+export function loginSheetHTML() {
+  const [title, lead] = stepText();
+  const err = `<p class="auth-err" id="authErr" role="alert"${login.err ? '' : ' hidden'}>${esc(login.err)}</p>`;
+  const go = (label: string) => `${err}<button class="primary" type="submit">${label}</button>`;
+  const more = (html: string) => `<div class="auth-more">${html}</div>`;
+  const quiet = (act: string, label: string) => `<button class="quiet" data-act="${act}">${label}</button>`;
+  const page = (body: string) =>
+    `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>${title}</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
+    <div class="sheet-scroll set auth"><p class="auth-lead">${lead}</p>${body}</div>`;
+
+  if (login.step === 'name')
+    return page(`<form class="authform" data-form="loginName" novalidate>
+      ${field({ id: 'loginName', label: 'اسمت <small>(اختیاری)</small>', attrs: `name="name" maxlength="24" autocomplete="given-name" enterkeyhint="done" placeholder="مثلاً یحیی" value="${esc(DB.account?.name ?? '')}"` })}
+      ${go('تمام')}</form>${more(quiet('closeSheet', login.fresh ? 'فعلاً نه' : 'بی‌خیال'))}`);
   if (login.step === 'google')
-    return `${top('ورود با Google')}<div class="sheet-scroll set auth">
-    <p class="fine">حساب Google ات رو انتخاب کن. فقط اسم و نشونی ایمیلت به درون داده می‌شه.</p><div id="gsiBtn" class="gsi"></div>${err}
-    <button class="link" data-act="loginPassword">به جاش با نام کاربری و رمز</button></div>`;
+    return page(`<div id="gsiBtn" class="gsi"></div>${err}${more(quiet('loginPassword', 'با نام کاربری و رمز'))}`);
   if (login.step === 'code')
-    return `${top('کد رو بنویس')}<div class="sheet-scroll set auth">
-    <p class="fine">یه کد شش‌رقمی به <bdi dir="ltr">${esc(login.email)}</bdi> فرستادیم.</p>
-    <form class="authform" data-form="loginCode" novalidate>
-      <label for="loginCode">کد</label><input class="inp code" id="loginCode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" pattern="[0-9۰-۹]*" required>
-      <label for="loginName">اسمی که صدات کنیم <small>(اختیاری)</small></label><input class="inp" id="loginName" name="name" maxlength="24" autocomplete="given-name">
-      ${err}<button class="primary" type="submit" ${login.busy ? 'disabled' : ''}>${login.busy ? 'یه لحظه…' : 'ورود'}</button></form>
-    <div class="btnrow"><button class="link" data-act="loginResend">فرستادن دوباره</button><button class="link" data-act="loginEmail">تغییر ایمیل</button></div></div>`;
-  return `${top('ورود با ایمیل')}<div class="sheet-scroll set auth">
-    <p class="fine">نشونی ایمیلت رو بنویس؛ یه کد شش‌رقمی برات می‌فرستیم. رمز لازم نیست.</p>
-    <form class="authform" data-form="loginEmail" novalidate>
-      <label for="loginEmailInput">ایمیل</label><input class="inp" id="loginEmailInput" name="email" type="email" inputmode="email" autocomplete="email" dir="ltr" value="${esc(login.email)}" required>
-      ${err}<button class="primary" type="submit" ${login.busy ? 'disabled' : ''}>${login.busy ? 'یه لحظه…' : 'فرستادن کد'}</button></form>
-    <button class="link" data-act="loginPassword">با نام کاربری و رمز</button></div>`;
+    return page(`<form class="authform" data-form="loginCode" novalidate>
+      ${field({ id: 'loginCode', label: 'کد', attrs: `name="code" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="${login.purpose === 'reset' ? 'next' : 'done'}" maxlength="6" dir="ltr" pattern="[0-9۰-۹]*" required` })}
+      ${login.purpose === 'reset' ? newPasswordField('رمز تازه') : ''}
+      ${go(login.purpose === 'reset' ? 'عوض کردن رمز' : login.purpose === 'add' ? 'اضافه کردن' : 'ورود')}</form>
+      ${more(quiet('loginResend', 'یه کد دیگه') + quiet('loginEmailBack', 'تغییر ایمیل'))}`);
+  if (login.step === 'email') {
+    const back =
+      login.purpose === 'add' ? quiet('closeSheet', 'فعلاً نه') : quiet('loginPassword', 'با نام کاربری و رمز');
+    // no mail from this server: say so, and what can be done instead
+    if (login.purpose === 'reset' && !authCfg.email)
+      return page(more(quiet('loginSignup', 'ساختن حساب تازه') + quiet('loginPassword', 'برگشت')));
+    return page(`<form class="authform" data-form="loginEmail" novalidate>
+      ${field({ id: 'loginEmailInput', label: 'ایمیل', attrs: `name="email" type="email" inputmode="email" autocomplete="email" enterkeyhint="done" dir="ltr" value="${esc(login.email)}" required` })}
+      ${go('فرستادن کد')}</form>${more(back)}`);
+  }
+  const up = login.mode === 'signup';
+  /* labels sit above their fields on the right; hints are Persian and read from the right; what is typed in the
+     Latin fields runs left to right but stays against the right edge (auth.css) */
+  return page(`<form class="authform" data-form="loginPassword" novalidate>
+      ${field({
+        id: 'loginUser',
+        label: 'نام کاربری',
+        attrs: `name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="24" placeholder="${up ? 'با حروف انگلیسی، مثلاً yahya' : 'با حروف انگلیسی'}" value="${esc(login.user)}" required`,
+        after: up ? '<div class="auth-sug" id="userSug" hidden></div>' : '',
+      }).replace('class="inp"', 'class="inp latin"')}
+      ${
+        up
+          ? newPasswordField('رمز')
+          : field({
+              id: 'loginPw',
+              label: 'رمز',
+              password: true,
+              attrs:
+                'name="password" type="password" autocomplete="current-password" enterkeyhint="done" maxlength="128" placeholder="رمزت" required',
+              after: '<button type="button" class="link" data-act="loginForgot">رمزم یادم رفته</button>',
+            })
+      }
+      ${go(up ? (login.keep ? 'نگه دار' : 'ساختن حساب') : 'ورود')}</form>
+    ${more(up ? (login.keep ? quiet('closeSheet', 'بعداً') : '') + quiet('loginPassword', 'حساب دارم؛ ورود') : quiet('loginSignup', 'حساب ندارم؛ یکی بسازم'))}
+    ${up ? '' : altWaysHTML()}`);
 }
 function refreshLogin() {
   const sh = $('#layer .sheet');
   if (!sh || S.sheet !== 'login') return;
   sh.innerHTML = `<span class="grab" aria-hidden="true"></span>${loginSheetHTML()}`;
-  const f =
-    sh.querySelector('#loginCode') ||
-    sh.querySelector('#loginEmailInput') ||
-    sh.querySelector('#loginUser') ||
-    sh.querySelector('[data-autofocus]');
+  const f = sh.querySelector('.authform .inp') || sh.querySelector('[data-autofocus]');
   f && f.focus({ preventScroll: true });
   if (login.step === 'google') mountGoogle();
   if (login.step === 'password' && login.user) userTyped(login.user);
 }
 /** What has been typed so far, kept while the sheet changes between making an account and signing in. */
 function keepTyped() {
-  login.name = ($('#loginName') as HTMLInputElement | null)?.value ?? login.name;
   login.user = ($('#loginUser') as HTMLInputElement | null)?.value ?? login.user;
 }
-export function openLogin(step = 'password', mode?: 'signup' | 'login', keep = false) {
+export function openLogin(
+  step: Step = 'password',
+  mode?: 'signup' | 'login',
+  keep = false,
+  purpose: Purpose = 'login',
+) {
   login.step = step;
   if (mode) login.mode = mode;
   login.keep = keep;
+  login.purpose = purpose;
+  login.fresh = false;
   login.err = '';
-  login.busy = false;
-  openSheet('login', loginSheetHTML(), keep ? 'نگه داشتن ردپاها' : 'ورود');
+  if (purpose === 'add') login.email = '';
+  openSheet('login', loginSheetHTML(), stepText()[0]);
   if (step === 'google') mountGoogle();
 }
-export function loginStep(step, mode?: 'signup' | 'login') {
+export function loginStep(step: Step, mode?: 'signup' | 'login', purpose: Purpose = login.purpose) {
   keepTyped();
   login.step = step;
   if (mode) login.mode = mode;
+  login.purpose = purpose;
   login.err = '';
   refreshLogin();
 }
@@ -201,13 +267,51 @@ export function offerKeep(): boolean {
   return true;
 }
 
-/* ── the username and password fields answer while they are typed ── */
-const say = (id: string, text = '', kind: '' | 'ok' | 'bad' = '') => {
-  const p = $(id);
+/* ── the fields answer while they are typed ── */
+/** Says something on a field's own line; nothing to say brings its hint back. */
+const say = (input: string, text = '', kind: '' | 'ok' | 'bad' = '') => {
+  const p = $(`${input}Msg`);
   if (!p) return;
-  p.textContent = text;
+  p.textContent = text || p.dataset.hint || '';
   p.className = `auth-msg${kind ? ' ' + kind : ''}`;
+  if (kind === 'bad') $(input)?.setAttribute('aria-invalid', 'true');
+  else $(input)?.removeAttribute('aria-invalid');
 };
+/** An error said where it belongs: under its field, which takes the focus, or above the button. */
+const fail = (text: string, input?: string) => {
+  const err = $('#authErr');
+  if (input) {
+    say(input, text, 'bad');
+    $(input)?.focus({ preventScroll: true });
+  } else if (err) {
+    err.textContent = text;
+    err.hidden = false;
+  }
+};
+/** Runs a form's request with its button waiting. The sheet is not drawn again, so nothing typed is lost. */
+async function sending(work: () => Promise<void>, failed: (e: unknown) => void) {
+  const btn = $('.authform .primary') as HTMLButtonElement | null,
+    err = $('#authErr'),
+    label = btn?.textContent ?? '';
+  if (btn?.disabled) return;
+  if (err) err.hidden = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    btn.textContent = 'یه لحظه…';
+  }
+  try {
+    await work();
+  } catch (e) {
+    failed(e);
+  } finally {
+    if (btn?.isConnected) {
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+      btn.textContent = label;
+    }
+  }
+}
 function suggest(list: string[]) {
   const box = $('#userSug');
   if (!box) return;
@@ -223,17 +327,12 @@ let userTimer: ReturnType<typeof setTimeout> | undefined,
 export function userTyped(raw: string) {
   clearTimeout(userTimer);
   userCtl?.abort();
-  const v = (raw || '').trim(),
-    inp = $('#loginUser');
-  const bad = (m: string) => {
-    say('#userMsg', m, 'bad');
-    inp?.setAttribute('aria-invalid', 'true');
-  };
-  inp?.removeAttribute('aria-invalid');
+  const v = (raw || '').trim();
+  const bad = (m: string) => say('#loginUser', m, 'bad');
   suggest([]);
   if (/[^ -~]/.test(v)) return bad('نام کاربری با حروف انگلیسیه. صفحه‌کلیدت رو انگلیسی کن.');
   if (/[^A-Za-z0-9._]/.test(v)) return bad('فقط حروف انگلیسی، عدد، نقطه و _ ؛ بدون فاصله.');
-  say('#userMsg');
+  say('#loginUser');
   const u = v.toLowerCase();
   if (login.mode !== 'signup' || !USERNAME.test(u)) return;
   /* a moment after the typing stops, ask whether the name is free; with no answer (offline) say nothing */
@@ -242,7 +341,7 @@ export function userTyped(raw: string) {
     try {
       const r = await api.usernameStatus(u, ctl.signal);
       if (ctl.signal.aborted || ($('#loginUser') as HTMLInputElement | null)?.value.trim().toLowerCase() !== u) return;
-      if (r.available) return say('#userMsg', 'این نام کاربری آزاده.', 'ok');
+      if (r.available) return say('#loginUser', 'این نام کاربری آزاده.', 'ok');
       bad(
         r.suggestions.length
           ? 'این نام کاربری رو کس دیگه‌ای برداشته. این‌ها آزادن:'
@@ -260,26 +359,17 @@ export function pickUsername(u: string) {
   inp.value = u;
   login.user = u;
   suggest([]);
-  inp.removeAttribute('aria-invalid');
-  say('#userMsg', 'این نام کاربری آزاده.', 'ok');
+  say('#loginUser', 'این نام کاربری آزاده.', 'ok');
   ($('#loginPw') as HTMLInputElement | null)?.focus({ preventScroll: true });
 }
-/** How strong a new password looks (0..3 bars), with what is still missing said plainly. */
+/** What a new password still lacks, or how good it is, in one sentence. */
 export function pwTyped(pw: string) {
-  $('#loginPw')?.removeAttribute('aria-invalid');
-  if (login.mode !== 'signup') return say('#pwMsg');
-  const kinds = [/[a-z\u0600-\u06FF]/, /[A-Z]/, /\d/, /[^A-Za-z0-9\u0600-\u06FF]/].filter((r) => r.test(pw)).length;
-  const score =
-    pw.length < 8 ? 0 : pw.length >= 14 || (pw.length >= 11 && kinds >= 3) ? 3 : pw.length >= 10 || kinds >= 2 ? 2 : 1;
-  $$('#pwBars i').forEach((b, i) => b.classList.toggle('on', i < score));
-  if (!pw) return say('#pwMsg');
-  if (pw.length < 8) return say('#pwMsg', `دست‌کم ۸ حرف؛ ${fa(8 - pw.length)} تا دیگه بنویس.`);
-  const persian = /[\u0600-\u06FF]/.test(pw) ? ' با صفحه‌کلید فارسی نوشتی؛ موقع ورود هم با همین بنویس.' : '';
-  say(
-    '#pwMsg',
-    `${score >= 3 ? 'رمز خیلی خوبیه.' : 'رمز خوبیه.'} یادت بمونه؛ بدون ایمیل بازیابی نمی‌شه.${persian}`,
-    'ok',
-  );
+  if (!(login.step === 'password' ? login.mode === 'signup' : login.purpose === 'reset') || !pw) return say('#loginPw');
+  if (pw.length < 8) return say('#loginPw', `دست‌کم ۸ حرف؛ ${fa(8 - pw.length)} تا دیگه بنویس.`);
+  if (/[\u0600-\u06FF]/.test(pw)) return say('#loginPw', 'خوبه؛ فارسی نوشتی، موقع ورود هم فارسی بنویس.', 'ok');
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length;
+  const strong = pw.length >= 14 || (pw.length >= 11 && kinds >= 3);
+  say('#loginPw', `${strong ? 'رمز خیلی خوبیه' : 'رمز خوبیه'}؛ یه جا نگهش دار.`, 'ok');
 }
 /** Show or hide the password without losing what was typed or the caret. */
 export function togglePassword() {
@@ -293,101 +383,97 @@ export function togglePassword() {
   inp.focus({ preventScroll: true });
 }
 /* Errors are said under the field they belong to and the sheet is never drawn again, so nothing typed is lost. */
-export async function submitPassword(username: string, password: string, name: string) {
-  const user = (username || '').trim().toLowerCase();
+export async function submitPassword(username: string, password: string) {
+  const user = (username || '').trim().toLowerCase(),
+    up = login.mode === 'signup';
   login.user = user;
-  login.name = (name || '').trim();
-  const up = login.mode === 'signup';
-  const err = $('#authErr'),
-    btn = $('[data-form="loginPassword"] .primary') as HTMLButtonElement | null;
-  const fail = (m: string, at?: string) => {
-    if (at) {
-      say(at, m, 'bad');
-      $(at === '#userMsg' ? '#loginUser' : '#loginPw')?.setAttribute('aria-invalid', 'true');
-    } else if (err) {
-      err.textContent = m;
-      err.hidden = false;
-    }
-    (at ? $(at === '#userMsg' ? '#loginUser' : '#loginPw') : null)?.focus({ preventScroll: true });
-  };
-  if (err) err.hidden = true;
-  if (/[^ -~]/.test(user)) return fail('نام کاربری با حروف انگلیسیه. صفحه‌کلیدت رو انگلیسی کن.', '#userMsg');
+  if (/[^ -~]/.test(user)) return fail('نام کاربری با حروف انگلیسیه. صفحه‌کلیدت رو انگلیسی کن.', '#loginUser');
+  if (!user) return fail('نام کاربریت رو بنویس.', '#loginUser');
   if (!USERNAME.test(user))
     return up
-      ? fail('نام کاربری سه تا بیست‌وچهار حرفه: حروف انگلیسی، عدد، نقطه یا _', '#userMsg')
+      ? fail('سه تا بیست‌وچهار حرف: انگلیسی، عدد، نقطه یا _', '#loginUser')
       : fail('نام کاربری یا رمز درست نیست.');
-  if (up && password.length < 8) return fail(`رمز دست‌کم ۸ حرفه؛ ${fa(8 - password.length)} تا دیگه بنویس.`, '#pwMsg');
-  if (!password) return fail('رمز رو بنویس.', '#pwMsg');
-  const label = btn?.textContent ?? '';
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = 'یه لحظه…';
-  }
-  try {
-    const { account } = up
-      ? await api.signup(user, password, login.name || undefined)
-      : await api.login(user, password);
-    login.name = login.user = '';
-    await signedIn(account);
-  } catch (e) {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = label;
-    }
-    if (e instanceof ApiError && e.code === 'username_taken') {
-      fail('این نام کاربری رو کس دیگه‌ای برداشته.', '#userMsg');
-      userTyped(user);
-    } else fail(errText(e, up ? 'نام کاربری یا رمز قابل قبول نیست.' : 'نام کاربری یا رمز درست نیست.'));
-  }
+  if (!password) return fail('رمز رو بنویس.', '#loginPw');
+  if (up && password.length < 8) return fail(shortPw(password), '#loginPw');
+  await sending(
+    async () => {
+      const { account } = up ? await api.signup(user, password) : await api.login(user, password);
+      login.user = '';
+      await signedIn(account, up);
+    },
+    (e) => {
+      if (e instanceof ApiError && e.code === 'username_taken') {
+        fail('این نام کاربری رو کس دیگه‌ای برداشته.', '#loginUser');
+        userTyped(user);
+      } else fail(errText(e, up ? 'نام کاربری یا رمز قابل قبول نیست.' : 'نام کاربری یا رمز درست نیست.'));
+    },
+  );
 }
-
-export async function submitEmail(email) {
+const shortPw = (pw: string) => `رمز دست‌کم ۸ حرفه؛ ${fa(8 - pw.length)} تا دیگه بنویس.`;
+/** The last step after an account is made; an empty name is the same as «not now». */
+export async function submitName(name: string) {
+  name = (name || '').trim();
+  if (!name || name === DB.account?.name) return closeSheet();
+  await sending(
+    async () => {
+      const { account } = await api.rename(name);
+      setAccount(account);
+      closeSheet();
+      toast(login.fresh ? `خوش اومدی، ${esc(name)}.` : 'اسمت عوض شد.');
+    },
+    (e) => fail(errText(e, 'این اسم قابل قبول نیست.')),
+  );
+}
+export async function submitEmail(email: string) {
   email = (email || '').trim();
   login.email = email;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    login.err = 'این نشونی ایمیل درست به نظر نمی‌رسه.';
-    refreshLogin();
-    return;
-  }
-  login.busy = true;
-  login.err = '';
-  refreshLogin();
-  try {
-    await api.requestCode(email);
-    login.step = 'code';
-  } catch (e) {
-    login.err = errText(e);
-  }
-  login.busy = false;
-  refreshLogin();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    return fail('این نشونی ایمیل درست به نظر نمی‌رسه.', '#loginEmailInput');
+  await sending(
+    async () => {
+      await api.requestCode(email);
+      loginStep('code');
+    },
+    (e) => fail(errText(e)),
+  );
 }
 const toLatin = (s) =>
   String(s || '')
     .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
     .replace(/\D/g, '');
-export async function submitCode(code, name) {
+export async function submitCode(code: string, password = '') {
   code = toLatin(code);
-  if (code.length !== 6) {
-    login.err = 'کد شش رقمه.';
-    refreshLogin();
-    return;
-  }
-  login.busy = true;
-  login.err = '';
-  refreshLogin();
-  try {
-    const { account } = await api.verifyCode(login.email, code, (name || '').trim() || undefined);
-    await signedIn(account);
-  } catch (e) {
-    login.busy = false;
-    login.err = errText(e);
-    refreshLogin();
-  }
+  if (code.length !== 6) return fail('کد شش رقمه.', '#loginCode');
+  if (login.purpose === 'reset' && password.length < 8) return fail(shortPw(password), '#loginPw');
+  await sending(
+    async () => {
+      if (login.purpose === 'add') {
+        setAccount((await api.addEmail(login.email, code)).account);
+        closeSheet();
+        toast('ایمیلت اضافه شد.');
+      } else if (login.purpose === 'reset') {
+        const { account } = await api.resetPassword(login.email, code, password);
+        await signedIn(account);
+        if (account.username) toast(`رمزت عوض شد. نام کاربریت: <bdi dir="ltr">${esc(account.username)}</bdi>`);
+      } else {
+        const { account } = await api.verifyCode(login.email, code);
+        await signedIn(account, !account.name && account.since === todayKey());
+      }
+    },
+    (e) =>
+      e instanceof ApiError && ['code_wrong', 'code_expired'].includes(e.code)
+        ? fail(errText(e), '#loginCode')
+        : fail(errText(e)),
+  );
 }
 export async function resendCode() {
-  await submitEmail(login.email);
-  if (!login.err) toast('یه کد تازه فرستادیم.');
+  try {
+    await api.requestCode(login.email);
+    toast('یه کد تازه فرستادیم.');
+  } catch (e) {
+    fail(errText(e));
+  }
 }
 
 /* Google Identity Services: the official button, rendered into the sheet. */
@@ -441,21 +527,27 @@ async function mountGoogle() {
   }
 }
 
-/** After any successful sign-in: remember the account, push this device's entries, pull the rest. */
-export async function signedIn(account) {
-  const first = !DB.account || DB.account.id !== account.id;
-  if (first) resetSync();
+function setAccount(account) {
   DB.account = account;
-  DB.loginDone = true;
   persist({ quiet: true });
   refreshAvatar();
-  closeSheet(true);
+}
+/** After any successful sign-in: remember the account, push this device's entries, pull the rest. A new account is asked
+    for a name on the way; the app is already there behind the sheet, so closing it any way is fine. */
+export async function signedIn(account, askName = false) {
+  if (!DB.account || DB.account.id !== account.id) resetSync();
+  DB.loginDone = true;
+  setAccount(account);
+  if (askName && S.sheet === 'login') {
+    login.fresh = true;
+    login.keep = false;
+    loginStep('name');
+  } else closeSheet(true);
   S.prev = [];
   S.view = 'today';
   renderView();
-  toast(account.name ? `خوش اومدی، ${esc(account.name)}.` : 'وارد شدی.');
-  await syncNow();
-  pullStories();
+  if (!askName) toast(accountName() ? `خوش اومدی، ${esc(accountName())}.` : 'وارد شدی.');
+  void syncNow().then(pullStories);
 }
 export async function pullStories() {
   try {

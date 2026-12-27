@@ -52,7 +52,8 @@ test("a word is breathed into the stone and shows it in the verse; its finer wor
   await expect(page.locator('.word[data-key="دلتنگی"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#xfine .rf')).toHaveText(['حسرت', 'دلگیری', 'تنهایی']);
   await expect(page.locator('#views .view:not(.leaving)').getByText('دلتنگی', { exact: true })).toHaveCount(1);
-  await expect(page.locator('.breath')).toHaveCount(0);
+  // the drop of light it gave is gone once it has landed
+  await expect(page.locator('.drop')).toHaveCount(0);
   // a finer word takes the word's place in the verse
   await page.click('#xfine .rf >> text=حسرت');
   await expect(page.locator('.word[data-key="دلتنگی"]')).toHaveText('حسرت');
@@ -66,7 +67,8 @@ test("a word is breathed into the stone and shows it in the verse; its finer wor
   // touching a chosen word draws it back out, and its finer word goes with it
   await page.click('.word[data-key="آرامش"]');
   await expect(page.locator('.word[data-key="آرامش"]')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#xbar .primary small')).toHaveText('۲ کلمه');
+  await expect(page.locator('#xbar .primary')).toHaveText(/ادامه\s*با ۲ کلمه/);
+  await expect(page.locator('#xbar .cdots i')).toHaveCount(2);
   await page.click('.word[data-key="دلتنگی"]');
   await expect(page.locator('.word[data-key="دلتنگی"]')).toHaveText('دلتنگی');
   await page.click('.word[data-key="دلتنگی"]');
@@ -212,11 +214,11 @@ test('deleting can be undone, and works without an account', async ({ page }) =>
   await page.click(`[data-act=entMore][data-id="${id}"]`);
   await page.click(`[data-act=askDel][data-id="${id}"]`);
   await page.click(`.ent-tools [data-act=delYes][data-id="${id}"]`);
-  await settle(page, 400);
-  expect(await page.evaluate(`!!__daroon.DB.entries.find(e => e.id === '${id}').deletedAt`)).toBe(true);
+  // the row folds away first (340 ms, longer on a busy machine), and only then is the entry gone
+  const deletedAt = () => page.evaluate(`__daroon.DB.entries.find(e => e.id === '${id}').deletedAt`);
+  await expect.poll(deletedAt).toBeTruthy();
   await page.click('[data-act=toastAct]');
-  await settle(page, 400);
-  expect(await page.evaluate(`__daroon.DB.entries.find(e => e.id === '${id}').deletedAt`)).toBeNull();
+  await expect.poll(deletedAt).toBeNull();
 });
 
 test('a check-in opens in its own sheet, steps through its day, and leads to editing', async ({ page }) => {
@@ -261,7 +263,7 @@ test('the email sign-in sheet validates the address before asking the server', a
   await settle(page, 300);
   await page.fill('#loginEmailInput', 'نه-ایمیل');
   await page.click('[data-form=loginEmail] .primary');
-  await expect(page.locator('.auth-err')).toHaveText('این نشونی ایمیل درست به نظر نمی‌رسه.');
+  await expect(page.locator('#loginEmailInputMsg')).toHaveText('این نشونی ایمیل درست به نظر نمی‌رسه.');
 });
 
 test('the account fields answer while they are typed, and nothing typed is lost', async ({ page }) => {
@@ -274,30 +276,96 @@ test('the account fields answer while they are typed, and nothing typed is lost'
   await page.click('.auth-more [data-act=loginSignup]');
   await settle(page, 300);
   // a Persian keyboard in the username is noticed at once
-  await page.fill('#loginName', 'یحیی');
   await page.locator('#loginUser').pressSequentially('یحیی');
-  await expect(page.locator('#userMsg')).toContainText('حروف انگلیسی');
+  await expect(page.locator('#loginUserMsg')).toContainText('حروف انگلیسی');
   // Latin runs left to right, still against the right edge
   await page.fill('#loginUser', '');
   await page.locator('#loginUser').pressSequentially('yahya_n');
-  await expect(page.locator('#userMsg')).toHaveText('');
+  await expect(page.locator('#loginUserMsg')).toHaveText('');
   const box = await page
     .locator('#loginUser')
     .evaluate((el) => [getComputedStyle(el).direction, getComputedStyle(el).textAlign]);
   expect(box).toEqual(['ltr', 'right']);
   // a short password says how much is missing, under its own field, and the form is not drawn again
   await page.locator('#loginPw').pressSequentially('short');
-  await expect(page.locator('#pwMsg')).toContainText('۳ تا دیگه');
+  await expect(page.locator('#loginPwMsg')).toContainText('۳ تا دیگه');
   await page.click('[data-form=loginPassword] .primary');
-  await expect(page.locator('#pwMsg')).toContainText('رمز دست‌کم ۸ حرفه');
+  await expect(page.locator('#loginPwMsg')).toContainText('رمز دست‌کم ۸ حرفه');
   await expect(page.locator('#loginPw')).toHaveValue('short');
-  await expect(page.locator('#loginName')).toHaveValue('یحیی');
+  await expect(page.locator('#loginPw')).toHaveAttribute('aria-describedby', 'loginPwMsg');
   // the eye shows and hides the password
   await page.click('[data-act=pwToggle]');
   expect(await page.getAttribute('#loginPw', 'type')).toBe('text');
   // back to signing in keeps the username that was typed
   await page.click('.auth-more [data-act=loginPassword]');
   await expect(page.locator('#loginUser')).toHaveValue('yahya_n');
+});
+
+test('making an account asks for two things, then for a name; nothing jumps on the way', async ({ page }) => {
+  const account = { id: 'a1', name: '', email: null, username: 'yahya', provider: 'password', since: '2026-12-01' };
+  await page.route('**/api/**', (r) => {
+    const u = r.request().url();
+    if (u.includes('/auth/config')) return r.fulfill({ json: { google: null, email: false, password: true } });
+    if (u.includes('/auth/username')) return r.fulfill({ json: { available: true, suggestions: [] } });
+    if (u.includes('/auth/signup')) return r.fulfill({ json: { account } });
+    if (u.endsWith('/api/me'))
+      return r.fulfill({ json: { account: { ...account, name: r.request().postDataJSON().name } } });
+    if (u.includes('/stories')) return r.fulfill({ json: { stories: [], writer: false } });
+    return r.fulfill({ json: { cursor: 0, changes: [], feedback: [] } });
+  });
+  await open(page);
+  await page.click('.login-acts [data-act=loginPassword]');
+  await settle(page, 700);
+  await page.click('.auth-more [data-act=loginSignup]');
+  await settle(page, 300);
+  await expect(page.locator('.authform input')).toHaveCount(2);
+  const at = () => page.locator('.authform .primary').evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const before = await at();
+  await page.locator('#loginUser').pressSequentially('yahya');
+  await expect(page.locator('#loginUserMsg')).toHaveText('این نام کاربری آزاده.');
+  await page.locator('#loginPw').pressSequentially('a quiet river 7');
+  await expect(page.locator('#loginPwMsg')).toHaveClass(/ok/);
+  expect(Math.abs((await at()) - before)).toBeLessThanOrEqual(1);
+  await page.click('[data-form=loginPassword] .primary');
+  await expect(page.locator('.sheet h2')).toHaveText('چی صدات کنیم؟');
+  await settle(page, 900);
+  // the app is already there behind the sheet, and the name field has the focus
+  expect(await page.evaluate('__daroon.S.view')).toBe('today');
+  await expect(page.locator('#loginName')).toBeFocused();
+  await page.fill('#loginName', 'یحیی');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate('__daroon.DB.account.name')).toBe('یحیی');
+  expect(await page.evaluate('__daroon.S.sheet')).toBeNull();
+});
+
+test('a forgotten password: a code by email where there is mail, the truth where there is none', async ({ page }) => {
+  let mail = true;
+  await page.route('**/api/auth/config', (r) => r.fulfill({ json: { google: null, email: mail, password: true } }));
+  await page.route('**/api/auth/email/request', (r) => r.fulfill({ status: 204 }));
+  await page.route('**/api/auth/password/reset', (r) => r.fulfill({ status: 404, json: { error: 'no_account' } }));
+  const forgot = async () => {
+    await open(page);
+    await page.click('.login-acts [data-act=loginPassword]');
+    await settle(page, 700);
+    await page.click('[data-act=loginForgot]');
+    await settle(page, 300);
+  };
+  await forgot();
+  await page.fill('#loginEmailInput', 'yahya@example.com');
+  await page.click('[data-form=loginEmail] .primary');
+  await page.fill('#loginCode', '۱۲۳۴۵۶');
+  await page.fill('#loginPw', 'short');
+  await page.click('[data-form=loginCode] .primary');
+  await expect(page.locator('#loginPwMsg')).toContainText('۳ تا دیگه');
+  await page.fill('#loginPw', 'a new password');
+  await page.click('[data-form=loginCode] .primary');
+  await expect(page.locator('#authErr')).toHaveText('این ایمیل به هیچ حسابی وصل نیست.');
+  // nothing typed is lost with the answer
+  await expect(page.locator('#loginPw')).toHaveValue('a new password');
+  mail = false;
+  await forgot();
+  await expect(page.locator('.auth-lead')).toContainText('فعلاً ایمیل نمی‌فرسته');
+  await expect(page.locator('.authform')).toHaveCount(0);
 });
 
 test('after the first check-in a sheet offers to keep the traces, once', async ({ page }) => {
@@ -330,7 +398,7 @@ test('after the first check-in a sheet offers to keep the traces, once', async (
   await expect(page.locator('#userSug .chip')).toHaveCount(2);
   await page.click('#userSug .chip >> nth=0');
   await expect(page.locator('#loginUser')).toHaveValue('yahya78');
-  await expect(page.locator('#userMsg')).toHaveText('این نام کاربری آزاده.');
+  await expect(page.locator('#loginUserMsg')).toHaveText('این نام کاربری آزاده.');
   // «بعداً» closes it, and it does not come back on its own
   await page.click('.auth-more [data-act=closeSheet]');
   await settle(page, 600);

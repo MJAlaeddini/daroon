@@ -102,6 +102,54 @@ describe('username and password', () => {
     expect([unknown.statusCode, unknown.json().error]).toEqual([401, 'login_wrong']);
   });
 
+  it('replaces a forgotten password through an address added to the account, and signs every device out', async () => {
+    const c = client(h.app);
+    await c.post('/api/auth/signup', { username: 'forgetful', password: 'an old password' });
+    const askCode = async (email: string) => {
+      await client(h.app).post('/api/auth/email/request', { email });
+      return h.codes.get(email)!;
+    };
+    const code = await askCode('forgetful@example.com');
+    // adding an address needs a session and the right code
+    expect((await client(h.app).put('/api/me/email', { email: 'forgetful@example.com', code })).statusCode).toBe(401);
+    const added = await c.put('/api/me/email', { email: 'forgetful@example.com', code });
+    expect(added.json().account).toMatchObject({ username: 'forgetful', email: 'forgetful@example.com' });
+
+    const body = { email: 'forgetful@example.com', password: 'a new password' };
+    const next = await askCode(body.email);
+    const wrong = next === '000000' ? '111111' : '000000';
+    expect((await client(h.app).post('/api/auth/password/reset', { ...body, code: wrong })).json().error).toBe(
+      'code_wrong',
+    );
+    const d = client(h.app);
+    const done = await d.post('/api/auth/password/reset', { ...body, code: next });
+    expect(done.json().account.username).toBe('forgetful');
+    expect((await d.get('/api/me')).statusCode).toBe(200);
+    expect((await c.get('/api/me')).statusCode).toBe(401);
+    const login = (password: string) => client(h.app).post('/api/auth/login', { username: 'forgetful', password });
+    expect((await login('an old password')).statusCode).toBe(401);
+    expect((await login('a new password')).statusCode).toBe(200);
+  });
+
+  it('keeps an address to one account, and never makes one while a password is replaced', async () => {
+    await signInWithEmail(h, 'owner@example.com');
+    const c = client(h.app);
+    await c.post('/api/auth/signup', { username: 'second', password: '12345678' });
+    await c.post('/api/auth/email/request', { email: 'owner@example.com' });
+    const taken = await c.put('/api/me/email', {
+      email: 'owner@example.com',
+      code: h.codes.get('owner@example.com')!,
+    });
+    expect([taken.statusCode, taken.json().error]).toEqual([409, 'email_taken']);
+    await c.post('/api/auth/email/request', { email: 'nobody@example.com' });
+    const none = await c.post('/api/auth/password/reset', {
+      email: 'nobody@example.com',
+      code: h.codes.get('nobody@example.com')!,
+      password: '12345678',
+    });
+    expect([none.statusCode, none.json().error]).toEqual([404, 'no_account']);
+  });
+
   it('rejects short passwords and odd usernames', async () => {
     const c = client(h.app);
     expect((await c.post('/api/auth/signup', { username: 'ok_name', password: 'short' })).json().error).toBe(

@@ -1,4 +1,4 @@
-import { fa, labelOf } from '@daroon/shared';
+import { labelOf } from '@daroon/shared';
 import { esc } from '../core/util';
 import { Q1, Q2 } from '../domain/guide';
 import { cvars } from '../domain/lexicon';
@@ -6,20 +6,16 @@ import { S } from '../state/app';
 import { glyph } from '../ui/glyph';
 import { IC } from '../ui/icons';
 import { customHTML } from './explore';
+import { progressBar } from './reflect';
 
 export function vGuide() {
-  return `<div class="flow-head"><button class="back" data-act="guideBack">${IC.back}بازگشت</button><span class="step" id="gstep">${guideStepLabel()}</span></div>
+  return `<div class="flow-head"><button class="back" data-act="guideBack">${IC.back}بازگشت</button><span id="gstep">${guideProgress()}</span><span class="r-close-pad" aria-hidden="true"></span></div>
   <div class="g-grid"><div class="g-stage"><div class="anchor-guide" data-anchor></div></div><div class="g-body" id="gbody">${guideBody()}</div></div>`;
 }
-export function guideStepLabel() {
+/** The guide's steps as bars, like every other flow: two questions, then what may fit. */
+export function guideProgress() {
   const g = S.guide;
-  return g.step === 'q1'
-    ? `قدم ${fa(1)} از ${fa(2)}`
-    : g.step === 'q2'
-      ? `قدم ${fa(2)} از ${fa(2)}`
-      : g.step === 'sug'
-        ? 'شاید این‌ها'
-        : 'بدون اسم';
+  return progressBar(g.step === 'q1' ? 0 : g.step === 'q2' ? 1 : 2, 3);
 }
 export function stones(opts, act) {
   return `<ol class="stones">${opts.map((o, i) => `<li style="--i:${i}"><button class="stone" data-act="${act}" data-id="${o.id}"><span class="dot"></span><span>${o.t}</span></button></li>`).join('')}</ol>`;
@@ -55,7 +51,7 @@ export function guideBody() {
           : ''
       }
       <div class="alt"><button class="link" data-act="noneFit">هیچ‌کدوم نیست</button>${!S.customOpen && n < 3 ? '<button class="link" data-act="openCustom">با کلمه‌ی خودم بگم</button>' : ''}<button class="link" data-act="toExplore">همه‌ی کلمه‌ها</button></div>
-      <div class="acts"><button class="primary" data-act="toReflect" ${n || body ? '' : 'disabled'}>${!n && body ? 'همین حس جسمی رو ثبت کن' : 'ادامه'}</button><button class="quiet" data-act="exitFlow">بدون ثبت بیرون برو</button></div>`;
+      <div class="acts"><button class="quiet" data-act="exitFlow">بدون ثبت بیرون برو</button><button class="primary" data-act="toReflect" ${n || body ? '' : 'disabled'}>${!n && body ? 'همین حس جسمی رو ثبت کن' : 'ادامه'}</button></div>`;
   }
   return `<h1 class="q" tabindex="-1" data-autofocus>اشکالی نداره که هنوز اسمی نداره.</h1>
     <p class="q-sub">یه حال بی‌نام هم ارزش ثبت شدن داره. هر وقت خواستی، می‌شه دوباره سراغش اومد.</p>

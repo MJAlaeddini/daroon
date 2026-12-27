@@ -1,14 +1,18 @@
-import { WD_S, fa, fmtDay, jOfKey, keyAdd, todayKey, weekStart } from '@daroon/shared';
+import { WD_S, fa, fmtDay, jOfKey, keyAdd, labelOf, todayKey, weekStart } from '@daroon/shared';
 import { esc } from '../core/util';
-import { daySpec } from '../domain/specs';
+import { daySpec, todaySoFar } from '../domain/specs';
 import { traceImg } from '../sculpture/traces';
 import { DB, dayList } from '../state/store';
 import { IC } from '../ui/icons';
+import { wordVars } from './explore';
 
 export function vToday() {
   const tk = todayKey(),
     ws = weekStart(tk),
-    cnt = dayList(tk).length;
+    cnt = dayList(tk).length,
+    now = todaySoFar();
+  // after a check-in the page remembers it: it asks about now, and says what today has held so far
+  const felt = now?.items.map((x) => `<b class="fw" style="${wordVars(x.key)}">${esc(labelOf(x.key))}</b>`).join('، ');
   const days = [...Array(7)]
     .map((_, i) => {
       const k = keyAdd(ws, i),
@@ -21,9 +25,9 @@ export function vToday() {
     .join('');
   return `<div class="t-grid">
     <div class="t-copy">
-      <p class="eyebrow r" style="--i:0">${fmtDay(tk)}${DB.account ? ` · سلام ${esc(DB.account.name)}` : ''}</p>
-      <h1 class="hero r" style="--i:1" tabindex="-1" data-autofocus>امروز حالت چطوره؟</h1>
-      <p class="lede r" style="--i:2">لازم نیست بدونی اسمش چیه.</p>
+      <p class="eyebrow r" style="--i:0">${fmtDay(tk)}${DB.account?.name ? ` · سلام ${esc(DB.account.name)}` : ''}</p>
+      <h1 class="hero r" style="--i:1" tabindex="-1" data-autofocus>${now ? 'الان چطوری؟' : 'امروز حالت چطوره؟'}</h1>
+      <p class="lede t-felt r" style="--i:2">${now ? `امروز تا این‌جا: ${felt || 'حالی بی‌نام'}` : 'لازم نیست بدونی اسمش چیه.'}</p>
     </div>
     <div class="t-stage r" style="--i:2">
       <div class="anchor-home" data-anchor data-scale=".6"></div>
@@ -35,7 +39,7 @@ export function vToday() {
       </div>
     </div>
     <section class="week r" style="--i:4" aria-label="ردپاهای این هفته">
-      <div class="week-head"><h2 class="sec">این هفته${cnt ? ` · <span style="font-weight:400;color:var(--ink-3)">امروز ${fa(cnt)} ردپا</span>` : ''}</h2><button class="link" data-go="archive">همه‌ی ردپاها</button></div>
+      <div class="week-head"><h2 class="sec">این هفته${cnt ? ` · <span class="cnt">امروز ${fa(cnt)} ردپا</span>` : ''}</h2><button class="link" data-go="archive">همه‌ی ردپاها</button></div>
       <div class="wk">${days}</div>
     </section>
   </div>`;

@@ -7,7 +7,9 @@
  *  3. each stone's art is sampled at the same relative depth ρ = |p|/R(θ) inside its own outline, so every stone
  *     is fitted into the shared outline (a single stone maps exactly onto its own art);
  *  4. layers: each stone owns a soft band of depth (envelope to core), with gently wavy boundaries;
- *  5. ground: each ground has its own paintings. By night they are light and are added as they are; by day they are
+ *  5. wave: a feeling chosen in the picker enters at the side its word stands on and travels through the body; the
+ *     weights then differ from place to place, a soft crest of light rides the front, and the outline follows it;
+ *  6. ground: each ground has its own paintings. By night they are light and are added as they are; by day they are
  *     tinted glass, already premultiplied by their coverage, so layers of glass blend without a fringe. */
 
 export const STONE_VS = /* glsl */ `#version 300 es
@@ -35,6 +37,8 @@ uniform vec4 uM1[6]; // rise, sway, sway phase, ripple
 uniform vec4 uM2[6]; // ripple phase, tremor, tremor phase, glow
 uniform float uWobble;
 uniform int uDark;
+uniform vec2 uW[6];   // while a wave travels: weight before, weight after
+uniform vec4 uWave;   // the wave: where it enters (xy), how far it is (0..1), and 0 none / 1 going in / 2 drawn out
 out vec4 outColor;
 
 const float TAU = 6.28318530718;
@@ -50,17 +54,31 @@ vec4 art(int i, vec2 uv) {
 float outline(int i, float a) {
   return texture(uOutline, vec2(a / TAU, (uA[i].w + 0.5) / uRows)).r;
 }
+/* how far the wave has changed the stone at p: 0 still as before, 1 already as after */
+float waveAt(vec2 p) {
+  if (uWave.w < 0.5) return 0.0;
+  float d = clamp(length(p - uWave.xy) / 1.75, 0.0, 1.0);
+  if (uWave.w > 1.5) d = 1.0 - d;
+  float e = 1.0 - pow(1.0 - uWave.z, 1.7);
+  return smoothstep(0.0, 1.0, (e * 1.6 - d) / 0.6);
+}
+float wt(int i, float v) { return uWave.w < 0.5 ? uA[i].x : mix(uW[i].x, uW[i].y, v); }
 float outlineMix(float th) {
+  float v = waveAt(0.72 * vec2(cos(th), sin(th)));
   float s = 0.0;
   for (int i = 0; i < uN; i++) {
     float r = outline(i, th - uA[i].z);
-    s += uA[i].x * r * r * r;
+    s += wt(i, v) * r * r * r;
   }
   return pow(max(s, 1e-6), 1.0 / 3.0);
 }
 
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y)) / uZoom;
+  float v = waveAt(p);
+  float crest = uWave.w < 0.5 ? 0.0 : 4.0 * v * (1.0 - v);
+  vec2 away = p - uWave.xy;
+  p -= (uWave.w > 1.5 ? -1.0 : 1.0) * 0.035 * crest * away / max(length(away), 0.2);
 
   /* 1. motion */
   float R0 = outlineMix(atan(p.y, p.x));
@@ -70,7 +88,7 @@ void main() {
   float sway = 0.0;
   vec2 shiver = vec2(0.0);
   for (int i = 0; i < uN; i++) {
-    float w = uA[i].x;
+    float w = wt(i, v);
     vec4 m0 = uM0[i], m1 = uM1[i], m2 = uM2[i];
     scale += w * (m0.x + m0.y * k);
     swirl += w * (m0.z * k + m0.w * (1.0 - 2.0 * smoothstep(0.3, 0.75, rho0)));
@@ -96,7 +114,7 @@ void main() {
   vec4 sum = vec4(0.0);
   float msum = 0.0;
   for (int i = 0; i < uN; i++) {
-    float g = uA[i].x * exp(-pow((rb - uA[i].y) / 0.3, 2.0)) + 1e-5 * uA[i].x;
+    float g = wt(i, v) * (exp(-pow((rb - uA[i].y) / 0.3, 2.0)) + 1e-5);
     float phi = th - uA[i].z;
     vec2 src = uB[i].xy + vec2(cos(phi), sin(phi)) * rho * outline(i, phi);
     vec4 c = art(i, vec2(src.x * 0.5 + 0.5, 0.5 - src.y * 0.5));
@@ -105,9 +123,9 @@ void main() {
     msum += g;
   }
   sum /= max(msum, 1e-6);
-  float lift = glow * pow(1.0 - min(rho, 1.0), 1.5);
+  float lift = glow * pow(1.0 - min(rho, 1.0), 1.5) + 0.26 * crest * (1.0 - smoothstep(0.7, 1.05, rho));
 
-  /* 5. ground */
+  /* 6. ground */
   if (uDark == 1) {
     vec3 light = min(sum.rgb * (1.0 + lift), vec3(1.0));
     outColor = vec4(light, max(max(light.r, light.g), light.b));
