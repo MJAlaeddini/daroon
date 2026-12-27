@@ -108,6 +108,7 @@ export function client(app: FastifyInstance) {
     get: (u: string, h?: Record<string, string>) => call('GET', u, undefined, h),
     post: (u: string, b: unknown = {}, h?: Record<string, string>) => call('POST', u, b, h),
     patch: (u: string, b: unknown) => call('PATCH', u, b),
+    put: (u: string, b: unknown) => call('PUT', u, b),
     del: (u: string) => call('DELETE', u),
     get cookie() {
       return cookie;

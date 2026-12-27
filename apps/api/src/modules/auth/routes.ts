@@ -3,6 +3,7 @@ import {
   GoogleBody,
   PasswordLoginBody,
   RequestCodeBody,
+  ResetPasswordBody,
   SignupBody,
   UsernameQuery,
   VerifyCodeBody,
@@ -54,6 +55,13 @@ export default async function authRoutes(app: FastifyInstance, { deps }: { deps:
   app.post('/auth/email/verify', strict, async (req, reply) => {
     const { email, code, name } = parse(VerifyCodeBody, req.body);
     const userId = await svc.verifyCode(email, code, name);
+    await app.startSession(reply, req, userId);
+    return { account: await accountOf(deps, userId) };
+  });
+
+  app.post('/auth/password/reset', strict, async (req, reply) => {
+    const { email, code, password } = parse(ResetPasswordBody, req.body);
+    const userId = await svc.resetPassword(email, code, password);
     await app.startSession(reply, req, userId);
     return { account: await accountOf(deps, userId) };
   });

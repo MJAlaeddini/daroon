@@ -131,9 +131,10 @@ export type StoryRequest = z.infer<typeof StoryRequest>;
 
 export const Email = z.string().trim().toLowerCase().email().max(254);
 export const RequestCodeBody = z.object({ email: Email });
+const Code = z.string().regex(/^\d{6}$/);
 export const VerifyCodeBody = z.object({
   email: Email,
-  code: z.string().regex(/^\d{6}$/),
+  code: Code,
   name: z.string().trim().max(24).optional(),
 });
 /** Usernames are Latin, so they type the same on every keyboard: 3–24 of a–z, 0–9, dot and underscore. */
@@ -155,6 +156,10 @@ export const SignupBody = z.object({
   name: z.string().trim().max(24).optional(),
 });
 export const PasswordLoginBody = z.object({ username: Username, password: z.string().min(1).max(128) });
+/** A new password for a forgotten one: the code proves the address, and the address belongs to the account. */
+export const ResetPasswordBody = z.object({ email: Email, code: Code, password: Password });
+/** An address added to an account, so its password can be replaced later. */
+export const AddEmailBody = z.object({ email: Email, code: Code });
 export const GoogleBody = z.object({ credential: z.string().min(20).max(4096) });
 export const ProfileBody = z.object({ name: z.string().trim().min(1).max(24) });
 

@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
-import { authCodes, users } from '../../db/schema';
+import { authCodes, sessions, users } from '../../db/schema';
 import { randomInt } from 'node:crypto';
 import { hmac, safeEqual, sixDigits } from '../../lib/crypto';
 import { AppError, tooMany } from '../../lib/errors';
@@ -15,6 +15,25 @@ const MAX_CODES_PER_HOUR = 5;
 export function authService(deps: Deps) {
   const { db } = deps.db;
   const hashCode = (email: string, code: string) => hmac(deps.config.AUTH_SECRET, `${email}:${code}`);
+
+  /** Uses up the newest live code for the address; anything else than that code throws. */
+  async function useCode(email: string, code: string): Promise<void> {
+    const [row] = await db
+      .select()
+      .from(authCodes)
+      .where(and(eq(authCodes.email, email), isNull(authCodes.consumedAt), gt(authCodes.expiresAt, new Date())))
+      .orderBy(desc(authCodes.createdAt))
+      .limit(1);
+    if (!row || row.attempts >= MAX_ATTEMPTS) throw new AppError(400, 'code_expired');
+    if (!safeEqual(row.codeHash, hashCode(email, code))) {
+      await db
+        .update(authCodes)
+        .set({ attempts: row.attempts + 1 })
+        .where(eq(authCodes.id, row.id));
+      throw new AppError(400, 'code_wrong');
+    }
+    await db.update(authCodes).set({ consumedAt: new Date() }).where(eq(authCodes.id, row.id));
+  }
 
   return {
     /** Creates and mails a 6-digit code. Silent about whether the address has an account. */
@@ -34,21 +53,7 @@ export function authService(deps: Deps) {
 
     /** Checks the newest live code for the address and returns the (possibly new) user id. */
     async verifyCode(email: string, code: string, name?: string): Promise<string> {
-      const [row] = await db
-        .select()
-        .from(authCodes)
-        .where(and(eq(authCodes.email, email), isNull(authCodes.consumedAt), gt(authCodes.expiresAt, new Date())))
-        .orderBy(desc(authCodes.createdAt))
-        .limit(1);
-      if (!row || row.attempts >= MAX_ATTEMPTS) throw new AppError(400, 'code_expired');
-      if (!safeEqual(row.codeHash, hashCode(email, code))) {
-        await db
-          .update(authCodes)
-          .set({ attempts: row.attempts + 1 })
-          .where(eq(authCodes.id, row.id));
-        throw new AppError(400, 'code_wrong');
-      }
-      await db.update(authCodes).set({ consumedAt: new Date() }).where(eq(authCodes.id, row.id));
+      await useCode(email, code);
       const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);
       if (existing) return existing.id;
       const [u] = await db
@@ -56,6 +61,32 @@ export function authService(deps: Deps) {
         .values({ email, name: (name ?? '').trim().slice(0, 24), provider: 'email' })
         .returning();
       return u.id;
+    },
+
+    /**
+     * Replaces a forgotten password with a code mailed to the account's own address, and signs every device out. Only
+     * someone who can read that mailbox learns whether it belongs to an account.
+     */
+    async resetPassword(email: string, code: string, password: string): Promise<string> {
+      await useCode(email, code);
+      const [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+      if (!u) throw new AppError(404, 'no_account');
+      // an account that never had a username has no password to replace: the code alone signs it in
+      if (!u.username) return u.id;
+      const passwordHash = await hashPassword(password);
+      await db.transaction(async (tx) => {
+        await tx.update(users).set({ passwordHash }).where(eq(users.id, u.id));
+        await tx.delete(sessions).where(eq(sessions.userId, u.id));
+      });
+      return u.id;
+    },
+
+    /** Adds an address to an account once its code proves it is theirs. */
+    async addEmail(userId: string, email: string, code: string): Promise<void> {
+      await useCode(email, code);
+      const [owner] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+      if (owner && owner.id !== userId) throw new AppError(409, 'email_taken');
+      await db.update(users).set({ email }).where(eq(users.id, userId));
     },
 
     /** Is this username free? When it is not, up to three free ones built from it (digits, a dot, an underscore). */
