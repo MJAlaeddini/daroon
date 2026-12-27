@@ -26,11 +26,24 @@ export interface Slot {
   /** 0 = its own colours, 1 = grey */
   desat: number;
   moves: Moves;
+  /** its share before and after the running change (the wave blends between them place by place) */
+  wf: number;
+  wt: number;
+}
+/** Where a change enters the stone (art units, y up) and whether it is drawn back out there. */
+export interface Entry {
+  x: number;
+  y: number;
+  back: boolean;
 }
 export interface Frame {
   slots: Slot[];
   wobble: number;
+  /** a change travelling through the body from its entry; `p` is how far it has come (0..1) */
+  wave?: Entry & { p: number };
 }
+/** seconds a wave takes to cross the stone */
+const WAVE_S = 0.95;
 
 interface Track {
   w: number;
@@ -63,6 +76,9 @@ export class StoneMotion {
   private wob = { cur: 0, from: 0, to: 0 };
   private t0 = -10;
   private dur = RENDERER.motionTransitionSeconds;
+  private entry: Entry | null = null;
+  /** how fast time runs: a new touch hurries a change that is still on its way (features/breath.ts) */
+  speed = 1;
   private touchAt = -10;
   private touchV = 0;
   /** how strong the feeling is, 1..3 (2 = as designed); the stone eases toward it */
@@ -88,8 +104,9 @@ export class StoneMotion {
     return t;
   }
 
-  /** Choose feelings (0..3; none is the resting stone). */
-  set(feelings: Feeling[]): void {
+  /** Choose feelings (0..3; none is the resting stone). With an `entry` the change travels through the body from there;
+      without one every part changes together. */
+  set(feelings: Feeling[], entry: Entry | null = null): void {
     this.feelings = feelings;
     this.state = resolveState(feelings);
     this.from = this.cur.map((t) => ({ ...t }));
@@ -107,7 +124,8 @@ export class StoneMotion {
     this.wob.from = this.wob.cur;
     this.wob.to = this.state.wobble;
     this.t0 = this.clock;
-    this.dur = this.reduced ? 0.6 : RENDERER.motionTransitionSeconds;
+    this.entry = this.reduced ? null : entry;
+    this.dur = this.reduced ? 0.6 : this.entry ? WAVE_S : RENDERER.motionTransitionSeconds;
   }
 
   /** A touch: the stone swells a little and its light lifts, then settles (negative draws it in, for a removal). */
@@ -131,6 +149,7 @@ export class StoneMotion {
     this.wob = { cur: this.state.wobble, from: this.state.wobble, to: this.state.wobble };
     this.clock = 0;
     this.t0 = -10;
+    this.entry = null;
     this.touchAt = -10;
   }
 
@@ -146,7 +165,7 @@ export class StoneMotion {
     /* its painting has just arrived, or (after a change of ground) cannot be had */
     if (this.state.painted && this.artOf(this.state.painted) === (this.painting ? 'failed' : 'ready'))
       this.set(this.feelings);
-    this.clock += Math.min(dt, 0.1);
+    this.clock += Math.min(dt, 0.1) * this.speed;
     const p = smoothstep((this.clock - this.t0) / this.dur);
     this.cur.forEach((c, i) => {
       const a = this.from[i],
@@ -160,10 +179,16 @@ export class StoneMotion {
   }
 
   frame(): Frame {
+    const wave = this.entry && this.morphing && !this.reduced ? this.entry : null;
+    const total = (ts: Track[]) => ts.reduce((s, t) => s + t.w, 0) || 1,
+      sf = total(this.from),
+      st = total(this.to);
+    /* while a wave travels, a stone that is still (or already) somewhere in the body counts, whatever its average */
+    const most = (i: number, w: number) => (wave ? Math.max(w, this.from[i].w, this.to[i].w) : w);
     const live = this.cur
-      .map((c, i) => ({ c, i }))
-      .filter((x) => x.c.w > 1e-3)
-      .sort((a, b) => b.c.w - a.c.w)
+      .map((c, i) => ({ c, i, most: most(i, c.w) }))
+      .filter((x) => x.most > 1e-3)
+      .sort((a, b) => b.most - a.most)
       .slice(0, MAX_SLOTS)
       .sort((a, b) => a.i - b.i);
     const sum = live.reduce((s, x) => s + x.c.w, 0) || 1;
@@ -188,6 +213,7 @@ export class StoneMotion {
     };
     return {
       wobble: this.wob.cur,
+      wave: wave ? { ...wave, p: Math.max(0, Math.min(1, (this.clock - this.t0) / this.dur)) } : undefined,
       slots: live.map(({ c, i }) => {
         const id = ALL[i],
           art: ArtId = id === 'neutral' ? 'calm' : id;
@@ -196,6 +222,8 @@ export class StoneMotion {
           art,
           row: i,
           w: c.w / sum,
+          wf: this.from[i].w / sf,
+          wt: this.to[i].w / st,
           band: c.band,
           turn: c.turn,
           center: ART[art].center,

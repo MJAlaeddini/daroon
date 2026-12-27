@@ -1,5 +1,5 @@
 import { isSignedIn } from './features/sync';
-import { MAX_SCENES, fa, jOfKey, keyAdd, keyOfJ, labelOf, todayKey, weekStart } from '@daroon/shared';
+import { MAX_SCENES, fa, jOfKey, keyAdd, keyOfJ, todayKey, weekStart } from '@daroon/shared';
 import { $, $$ } from './core/util';
 import { Q2, ctxFor } from './domain/guide';
 import { lex } from './domain/lexicon';
@@ -37,7 +37,7 @@ import {
 import { applyTheme, themeChanged } from './ui/theme';
 import { toast } from './ui/toast';
 import { dayDetailHTML, jumpHTML } from './views/archive';
-import { trayHTML, wordColour } from './views/explore';
+import { trayHTML, wordColours } from './views/explore';
 import { breatheIn, breatheOut } from './features/breath';
 import { monthsPage, shownPatterns } from './views/patterns';
 import { LEVEL_SAY, STEPS, reflectBody, reflectProgress, vReflect } from './views/reflect';
@@ -105,7 +105,7 @@ export const ACT = {
   back() {
     back();
   },
-  /* a word is breathed into the stone, or drawn back out of it to its place in the verse */
+  /* a word gives a drop of its light to the stone, or takes it back */
   word(el) {
     const k = el.dataset.key,
       d = S.draft,
@@ -114,9 +114,12 @@ export const ACT = {
       const it = d.items[idx];
       d.items.splice(idx, 1);
       d.focus = d.items.length - 1;
-      breatheOut(el, labelOf(it.key), wordColour(it.key));
-      engine.rippleAt(angleToward(el), it.key, false);
-      refreshExplore();
+      refreshExplore({ stone: false });
+      void breatheOut(el, wordColours(it.key)[0], () => {
+        if (S.view !== 'explore') return;
+        engine.rippleAt(angleToward(el), it.key, false);
+        refreshStone();
+      });
       return;
     }
     if (d.items.length >= 3) {
@@ -129,12 +132,8 @@ export const ACT = {
     const it = { key: k, parent: k };
     d.items.push(it);
     d.focus = d.items.length - 1;
-    const colour = wordColour(k);
     refreshExplore({ stone: false });
-    // the glass forms around the word as it leaves for the stone, and a glint crosses it once
-    el.classList.add('just');
-    setTimeout(() => el.classList.remove('just'), 1000);
-    breatheIn(el, k, colour, () => {
+    void breatheIn(el, wordColours(k)[0], () => {
       if (S.view !== 'explore') return;
       refreshStone();
       if (d.items.includes(it)) engine.rippleAt(angleToward(el), k, true);
@@ -514,6 +513,9 @@ export const ACT = {
     refreshArchive();
     if (!isWide() && S.arch.mode === 'month') openDaySheet(k);
   },
+  openDay(el) {
+    openDaySheet(el.dataset.k);
+  },
   toggleJump() {
     const A = S.arch;
     A.jump = !A.jump;
@@ -640,8 +642,20 @@ export const ACT = {
     else openLogin('google');
   },
   loginEmail() {
-    if (S.sheet === 'login') loginStep('email');
+    if (S.sheet === 'login') loginStep('email', undefined, 'login');
     else openLogin('email');
+  },
+  loginEmailBack() {
+    loginStep('email');
+  },
+  loginForgot() {
+    loginStep('email', undefined, 'reset');
+  },
+  addEmail() {
+    openLogin('email', undefined, false, 'add');
+  },
+  editName() {
+    openLogin('name');
   },
   loginSignup() {
     if (S.sheet === 'login') loginStep('password', 'signup');

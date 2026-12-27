@@ -1,7 +1,7 @@
 import { clamp } from '../core/util';
 import { NEU_LABS, lex } from '../domain/lexicon';
 import { DB } from '../state/store';
-import { StoneMotion, type Frame, type StoneId } from '../stone/compose';
+import { StoneMotion, type Entry, type Frame, type StoneId } from '../stone/compose';
 import { EMOTIONS, EMOTION_IDS, ID_BY_LABEL, type EmotionId } from '../stone/presets';
 import type { Feeling } from '../stone/resolve';
 
@@ -55,14 +55,19 @@ export class Engine {
   pt = [0, 0];
   ptT = [0, 0];
 
+  /** where the next change enters the stone (the picker sets it as a word's drop of light lands); used once */
+  enter: Entry | null = null;
+
   setSpec(spec): void {
+    const enter = this.enter;
+    this.enter = null;
     this.motion.strength = spec?.intensity ?? 2;
     const f = toFeelings(spec),
       k = f.map((x) => x.id).join('|');
     if (k === this.key) return;
     this.key = k;
     this.motion.reduced = reduced();
-    this.motion.set(f);
+    this.motion.set(f, enter);
   }
   /** a word was touched: the stone answers (out = added, swells; otherwise removed, draws in a little) */
   rippleAt(_angle?: number, _key?: string, out = true): void {

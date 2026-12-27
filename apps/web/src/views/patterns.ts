@@ -22,9 +22,10 @@ import { daySpec } from '../domain/specs';
 import { S, isWide } from '../state/app';
 import { DB, dayList, visible } from '../state/store';
 import { traceImg } from '../sculpture/traces';
-import { glyph } from '../ui/glyph';
 import { IC } from '../ui/icons';
 import { ringGrad } from './archive';
+import { toFeelings } from '../sculpture/engine';
+import { resolveState } from '../stone/resolve';
 
 /* patterns */
 export function patternData() {
@@ -152,20 +153,23 @@ export function shownPatterns(): Pattern[] {
     .filter((p) => said[p.id]?.verdict !== 'no')
     .slice(0, 2);
 }
-export function insightHTML(p: Pattern) {
+export function insightHTML(p: Pattern, i = 0) {
   const label = esc(labelOf(p.key)),
     pct = (a: number, b: number) => `${Math.max(4, (a / b) * 100).toFixed(1)}%`,
-    v = DB.insights?.[p.id]?.verdict,
-    miss = p.group - p.hits;
-  // the feeling's own stone, its colour washing the corner; the word as a capsule; the evidence as two soft bars
+    v = DB.insights?.[p.id]?.verdict;
+  // the feeling's own stone, its colour washing the corner; the word as a capsule; the first one shows its evidence as
+  // two soft bars, the next only says it
   return `<li class="ins" data-id="${esc(p.id)}" style="${cvars(p.key)}">
     <div class="ins-top"><span class="ins-art" aria-hidden="true">${traceImg({ items: [{ key: p.key, color: null }], neutral: 0, seed: 0.37 })}</span>
       <p class="ins-say">وقتی <b>${SCENE_WHEN[p.scene]}</b>، <span class="ins-w">${label}</span> بیشتر اومده.</p></div>
-    <div class="ins-ev">
+    ${
+      i
+        ? ''
+        : `<div class="ins-ev">
       <div class="ins-row"><span class="ins-l">${SCENES[p.scene]}</span><span class="n num">${fa(p.hits)} از ${fa(p.group)}</span><span class="ins-bar" aria-hidden="true"><i style="--p:${pct(p.hits, p.group)}"></i></span></div>
       <div class="ins-row dim"><span class="ins-l">بقیه‌ی وقتا</span><span class="n num">${fa(p.elsewhere)} از ${fa(p.others)}</span><span class="ins-bar" aria-hidden="true"><i style="--p:${pct(p.elsewhere, p.others)}"></i></span></div>
-    </div>
-    <p class="fine">${miss ? `${fa(miss)} بار هم ${SCENE_WHEN[p.scene]} و ${label} نبود. ` : ''}فقط شمردن ردپاهاست، نه دلیل.</p>
+    </div>`
+    }
     <div class="ins-ask" role="group" aria-label="با تجربه‌ات جوره؟"><span>با تجربه‌ات جوره؟</span><span class="seg">${VERDICTS.map(
       ([k, l]) =>
         `<button data-act="verdict" data-id="${esc(p.id)}" data-v="${k}" aria-pressed="${v === k}">${l}</button>`,
@@ -175,12 +179,21 @@ export function insightHTML(p: Pattern) {
 export function insightsCard() {
   const list = shownPatterns();
   if (!list.length) return '';
-  return `<section class="p-sec card wide p-ins"><div class="p-sec-h"><h2>چیزی که تکرار شده</h2></div><ul class="ins-list">${list.map(insightHTML).join('')}</ul></section>`;
+  return `<section class="p-sec card wide p-ins"><div class="p-sec-h"><h2>چیزی که تکرار شده</h2></div><ul class="ins-list">${list.map((p, i) => insightHTML(p, i)).join('')}</ul></section>`;
+}
+/** A feeling's own stone, small, beside its word. */
+const stoneOf = (...keys: string[]) =>
+  `<span class="st" aria-hidden="true">${traceImg({ items: keys.map((key) => ({ key })) })}</span>`;
+/** Two feelings that came together: their painted mix where there is one, else their two stones side by side. */
+function pairArt(a: string, b: string): string {
+  const f = toFeelings({ items: [{ key: a }, { key: b }] });
+  return f.length < 2 || resolveState(f).painted ? stoneOf(a, b) : stoneOf(a) + stoneOf(b);
 }
 export function vPatterns() {
   const D = patternData(),
     R = S.pat.range,
-    M = monthsPage();
+    wide = isWide(),
+    M = wide ? monthsPage() : null;
   const seg = `<div class="seg" role="group" aria-label="بازه">${[
     [30, '۳۰ روز'],
     [90, '۹۰ روز'],
@@ -191,7 +204,10 @@ export function vPatterns() {
   const head = `<div class="p-head"><div class="p-head-txt"><h1 class="ed r" style="--i:0" tabindex="-1" data-autofocus>الگوها</h1>
     <p class="lede r" style="--i:1">شمردنِ ردپاهات؛ نه تحلیل، نه تشخیص.</p></div>
     </div>`;
-  const months = `<section class="p-sec card wide p-months"><div class="p-sec-h"><h2>ردپای روزها</h2><div class="navbtns"><button class="ib" data-act="pm" data-d="1" ${M.older ? '' : 'disabled'} aria-label="ماه‌های قبل">${IC.prev}</button><button class="ib" data-act="pm" data-d="-1" ${M.newer ? '' : 'disabled'} aria-label="ماه‌های بعد">${IC.next}</button></div></div>
+  // the calendar of marks is one tap away in the archive; on a phone it isn't repeated here
+  const months = !M
+    ? ''
+    : `<section class="p-sec card wide p-months"><div class="p-sec-h"><h2>ردپای روزها</h2><div class="navbtns"><button class="ib" data-act="pm" data-d="1" ${M.older ? '' : 'disabled'} aria-label="ماه‌های قبل">${IC.prev}</button><button class="ib" data-act="pm" data-d="-1" ${M.newer ? '' : 'disabled'} aria-label="ماه‌های بعد">${IC.next}</button></div></div>
     <div class="mcals" id="mcals" style="--n:${M.n}">${M.html}</div></section>`;
   const days = new Set(D.list.map((e) => e.day)).size;
   const stat = (n: number, l: string) => `<div class="p-stat"><b class="num">${fa(n)}</b><span>${l}</span></div>`;
@@ -200,26 +216,26 @@ export function vPatterns() {
   if (D.named.length < 3)
     return (
       head +
-      `<div class="p-grid">${storiesRow()}${insightsCard()}${months}${range}<p class="fine p-empty">در این بازه هنوز ردپای کافی برای شمردن نیست.</p></div>`
+      `<div class="p-grid">${insightsCard()}${storiesRow()}${months}${range}<p class="fine p-empty">در این بازه هنوز ردپای کافی برای شمردن نیست.</p></div>`
     );
   const maxF = D.top[0][1];
   const freq = D.top
-    .slice(0, 7)
+    .slice(0, wide ? 7 : 5)
     .map(
       ([k, n]) =>
-        `<li style="${cvars(k)}"><span class="w">${glyph(k)}<span>${esc(labelOf(k))}</span></span><span class="filament" aria-hidden="true"><i style="--p:${Math.max(6, (n / maxF) * 100).toFixed(1)}%"></i></span><span class="n num">${fa(n)} بار</span></li>`,
+        `<li style="${cvars(k)}"><span class="w">${stoneOf(k)}<span>${esc(labelOf(k))}</span></span><span class="filament" aria-hidden="true"><i style="--p:${Math.max(6, (n / maxF) * 100).toFixed(1)}%"></i></span><span class="n num">${fa(n)} بار</span></li>`,
     )
     .join('');
   const pairs = D.pairs
-    .slice(0, 5)
+    .slice(0, wide ? 5 : 3)
     .map(([p, n]) => {
       const [a, b] = p.split('|');
-      return `<li><span class="pg">${glyph(a)}${glyph(b)}</span><span class="pw">${esc(labelOf(a))} و ${esc(labelOf(b))}</span><span class="n num">${fa(n)} بار</span></li>`;
+      return `<li><span class="pg">${pairArt(a, b)}</span><span class="pr-w">${esc(labelOf(a))} و ${esc(labelOf(b))}</span><span class="n num">${fa(n)} بار</span></li>`;
     })
     .join('');
   return (
     head +
-    `<div class="p-grid">${storiesRow()}${insightsCard()}${months}
+    `<div class="p-grid">${insightsCard()}${storiesRow()}${months}
     ${range}
     <section class="p-sec card"><h2>کلمه‌هایی که بیشتر برگزیدی</h2><ul class="freq">${freq}</ul></section>
     <section class="p-sec card"><h2>احساس‌هایی که کنار هم اومدن</h2>${pairs ? `<ul class="pairs">${pairs}</ul>` : '<p class="fine">هنوز ردپایی با چند کلمه در این بازه نیست.</p>'}</section>

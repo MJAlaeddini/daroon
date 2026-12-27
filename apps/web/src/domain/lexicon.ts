@@ -40,12 +40,37 @@ export const P0: Record<string, number> = {
   dy: 0,
 };
 export const NEUTRAL_PAL = ['#f6ebe6', '#c6bde2', '#9fbccf'];
-// [word, angle on the semantic ring (deg, 90 = top), palette [glow, core, edge], params, optional emoji]
-export const CORE_DEF: [string, number, string[], Record<string, number>, string][] = [
+/* Every feeling has one colour of its own, for night and for day, far enough from the other eleven to tell them apart and
+   readable on its ground (4.5:1 or more; test/lexicon.test.ts). The words of the picker wear it, and everything else
+   drawn in a feeling's colour (capsules, bars, marks) is made from it. */
+export const WORD_COLOUR: Record<string, [night: string, day: string]> = {
+  آرامش: ['#96e4d9', '#08736a'],
+  امید: ['#f7db88', '#796000'],
+  خوشحالی: ['#ffb068', '#915100'],
+  اشتیاق: ['#fe999b', '#c23a3a'],
+  صمیمیت: ['#fdcbbf', '#8b5145'],
+  دلتنگی: ['#c791c4', '#8a2f6e'],
+  غم: ['#769af8', '#3552ae'],
+  دلخوری: ['#fb7cbb', '#b01f58'],
+  سردرگمی: ['#b1acfe', '#5f54ac'],
+  نگرانی: ['#edb2fc', '#7a3fb0'],
+  ترس: ['#86c8ef', '#006c97'],
+  خشم: ['#f47756', '#8f2a08'],
+};
+/** The colour as [glow, core, edge], for whatever is drawn in it: a lighter breath of it, itself, and its depth. */
+function paletteOf(word: string): string[] {
+  const [L, a, b] = hexToLab(WORD_COLOUR[word][0]);
+  return [
+    labToHex([L + (0.97 - L) * 0.6, a * 0.5, b * 0.5]),
+    WORD_COLOUR[word][0],
+    labToHex([L * 0.74, a * 0.95, b * 0.95]),
+  ];
+}
+// [word, angle on the semantic ring (deg, 90 = top), params, optional emoji]
+export const CORE_DEF: [string, number, Record<string, number>, string][] = [
   [
     'آرامش',
     135,
-    ['#e3eef0', '#9db9cc', '#5f9693'],
     {
       coh: 0.95,
       reg: 0.9,
@@ -67,7 +92,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'امید',
     105,
-    ['#fbe8d2', '#e9c29f', '#a993cf'],
     {
       coh: 0.75,
       reg: 0.6,
@@ -89,7 +113,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'خوشحالی',
     75,
-    ['#f9e7c2', '#f2b083', '#e3876f'],
     {
       coh: 0.8,
       reg: 0.65,
@@ -111,7 +134,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'اشتیاق',
     45,
-    ['#ffe0b8', '#ef9670', '#cf6a8b'],
     {
       coh: 0.65,
       reg: 0.5,
@@ -133,7 +155,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'سردرگمی',
     15,
-    ['#dfe3ea', '#9ea6b8', '#9a8fbf'],
     {
       coh: 0.3,
       reg: 0.3,
@@ -155,7 +176,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'نگرانی',
     -15,
-    ['#d2cdee', '#7e74b2', '#3f4579'],
     {
       coh: 0.55,
       reg: 0.4,
@@ -177,7 +197,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'ترس',
     -45,
-    ['#cbcfdc', '#67708c', '#4a3754'],
     {
       coh: 0.45,
       reg: 0.3,
@@ -199,7 +218,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'خشم',
     -75,
-    ['#f0b9a1', '#b8573f', '#7d3048'],
     {
       coh: 0.72,
       reg: 0.38,
@@ -221,7 +239,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'دلخوری',
     -105,
-    ['#ecc3c3', '#b06a78', '#6e4a6c'],
     {
       coh: 0.6,
       reg: 0.4,
@@ -243,7 +260,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'غم',
     -135,
-    ['#bccbe6', '#6f7fae', '#5d4f86'],
     {
       coh: 0.55,
       reg: 0.35,
@@ -265,7 +281,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'دلتنگی',
     -165,
-    ['#e4dcf0', '#b791aa', '#8fa3c4'],
     {
       coh: 0.6,
       reg: 0.45,
@@ -287,7 +302,6 @@ export const CORE_DEF: [string, number, string[], Record<string, number>, string
   [
     'صمیمیت',
     165,
-    ['#f7dfd4', '#d89a94', '#a9677a'],
     {
       coh: 0.9,
       reg: 0.7,
@@ -373,8 +387,17 @@ export const tweak = (P, t: Record<string, number> = {}) => {
   return o;
 };
 export const LEX: Record<string, any> = {};
-CORE_DEF.forEach(([key, angle, pal, P, emo]) => {
-  LEX[key] = { key, angle, pal, P: { ...P0, ...P }, M: MOTIF[key] || NO_MOTIF, emo, core: true, parent: key };
+CORE_DEF.forEach(([key, angle, P, emo]) => {
+  LEX[key] = {
+    key,
+    angle,
+    pal: paletteOf(key),
+    P: { ...P0, ...P },
+    M: MOTIF[key] || NO_MOTIF,
+    emo,
+    core: true,
+    parent: key,
+  };
 });
 export function addChild(k, par, i) {
   if (LEX[k]) return;
@@ -382,7 +405,8 @@ export function addChild(k, par, i) {
   LEX[k] = {
     key: k,
     angle: p.angle + (i - 1) * 9,
-    pal: p.pal.map((h) => labToHex(labRot(hexToLab(h), (i - 1) * 16 + 6, (i - 1) * 0.02))),
+    // a finer word keeps its family's colour
+    pal: p.pal,
     P: tweak(p.P, TWEAK[k]),
     M: p.M,
     emo: p.emo,

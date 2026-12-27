@@ -2,16 +2,30 @@
 .auth .fine {
   max-width: none;
 }
+.auth .ed,
+.sheet-top .ed {
+  font-size: var(--t-6);
+}
+/* room for a field's focus ring, which the scrolling box would cut */
+.sheet-scroll.auth {
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
 .authform {
   display: grid;
-  gap: 8px;
-  margin-top: 14px;
+  gap: 12px;
+  margin-top: 16px;
+}
+/* a label belongs to the field under it: 8 px to its own, more to the one before */
+.fld {
+  display: grid;
+  min-width: 0;
 }
 .authform label {
-  font-size: 13px;
-  font-weight: 600;
+  margin-bottom: 8px;
+  font-size: var(--t-2);
+  font-weight: 650;
   color: var(--ink-2);
-  margin-top: 6px;
 }
 .authform label small {
   font-weight: 400;
@@ -22,19 +36,26 @@
   box-sizing: border-box;
 }
 .authform .inp.code {
-  font-size: 22px;
+  font-size: var(--t-5);
   letter-spacing: 0.35em;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 .authform .primary {
-  margin-top: 12px;
   width: 100%;
   min-height: 56px;
+  /* always in sight, however little room the keyboard leaves */
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+.authform .primary[aria-busy='true'] {
+  background: var(--cta-bg);
+  color: color-mix(in oklab, var(--cta-fg) 70%, var(--cta-bg));
 }
 .auth-lead {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--t-3);
   line-height: 1.8;
   color: var(--ink-2);
 }
@@ -42,14 +63,15 @@
    password) runs left to right so a dot or an underscore keeps its place, but stays against the right edge. */
 .authform .inp {
   min-height: 56px;
-  border-radius: 18px;
+  border-radius: var(--r-m);
+  border-color: var(--line-2);
   font-family: var(--f-ui);
-  font-weight: 600;
+  font-weight: 650;
   direction: rtl;
   text-align: right;
 }
 .authform .inp::placeholder {
-  font-weight: 500;
+  font-weight: 400;
   color: var(--ink-3);
 }
 .authform .inp.latin:not(:placeholder-shown) {
@@ -58,15 +80,14 @@
 .authform .inp[aria-invalid='true'] {
   border-color: var(--danger);
 }
-/* what a field has to say: free or taken, how strong, what is missing */
+/* what a field has to say: free or taken, how good, what is missing. The line is there before the words are, so nothing
+   moves when they come */
 .auth-msg {
-  margin: -2px 0 0;
-  font-size: 13px;
-  line-height: 1.7;
+  min-height: 24px;
+  margin: 4px 0 0;
+  font-size: var(--t-2);
+  line-height: 24px;
   color: var(--ink-3);
-}
-.auth-msg:empty {
-  display: none;
 }
 .auth-msg.ok {
   color: var(--ok, #256b4d);
@@ -78,14 +99,15 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 8px;
 }
 .auth-sug[hidden] {
   display: none;
 }
 .auth-sug .chip {
-  min-height: 40px;
+  min-height: 44px;
   font-family: var(--f-ui);
-  font-weight: 600;
+  font-weight: 650;
   animation: rise 0.3s var(--ease) both;
 }
 /* the password field: the eye sits at the field's end, which is its left in a right-to-left line */
@@ -93,8 +115,8 @@
   display: flex;
   align-items: center;
   min-height: 56px;
-  border-radius: 18px;
-  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  border: 1px solid var(--line-2);
   background: color-mix(in oklab, var(--surface) 80%, transparent);
   transition:
     border-color 0.2s,
@@ -122,10 +144,10 @@
   flex: none;
   width: 44px;
   height: 44px;
-  margin-left: 6px;
+  margin-left: 8px;
   display: grid;
   place-items: center;
-  border-radius: 14px;
+  border-radius: var(--r-m);
   color: var(--ink-3);
   transition:
     background-color 0.2s,
@@ -140,41 +162,26 @@
   background: var(--surface-2);
   color: var(--ink);
 }
-.pw-bars {
-  display: flex;
-  gap: 6px;
-  margin-top: 2px;
-}
-.pw-bars i {
-  flex: 1;
-  height: 4px;
-  border-radius: 2px;
-  background: color-mix(in oklab, var(--ink) 12%, transparent);
-  transition: background-color 0.3s var(--ease);
-}
-.pw-bars i.on {
-  background: var(--accent);
-}
 .auth-more {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0 10px;
-  margin-top: 6px;
+  gap: 0 8px;
+  margin-top: 8px;
 }
 .auth-more .quiet {
-  font-size: 15px;
-  font-weight: 600;
+  font-size: var(--t-3);
+  font-weight: 650;
 }
 /* other ways in: one quiet line under the main buttons */
 .auth-alt {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 4px 14px;
+  gap: 4px 12px;
   flex-wrap: wrap;
   margin: 8px 0 0;
-  font-size: 14px;
+  font-size: var(--t-2);
   color: var(--ink-3);
 }
 .auth-alt[hidden],
@@ -182,49 +189,56 @@
   display: none;
 }
 .auth-alt .link {
-  min-height: 40px;
-}
-.auth > .auth-alt {
-  margin-top: 18px;
+  min-height: 44px;
 }
 .auth-main {
   width: 100%;
-  min-height: 54px;
+}
+.fld > .link {
+  justify-self: start;
+  min-height: 44px;
 }
 .auth-err {
-  margin: 4px 0 0;
-  font-size: 13px;
+  margin: 0;
+  font-size: var(--t-2);
   color: var(--danger);
 }
-.auth .btnrow {
-  display: flex;
-  gap: 18px;
-  flex-wrap: wrap;
-  margin-top: 6px;
+/* the keyboard is up, or the window is as short as if it were: only the fields and their button stay */
+:root.kb-up .auth .auth-lead,
+:root.kb-up .auth .auth-more,
+:root.kb-up .auth .auth-alt {
+  display: none;
 }
-.auth > .link {
-  margin-top: 10px;
+:root.kb-up .authform {
+  gap: 4px;
+  margin-top: 4px;
+}
+:root.kb-up .authform label {
+  margin-bottom: 4px;
+}
+:root.kb-up .sheet {
+  padding-bottom: 8px;
 }
 .gsi {
   display: flex;
   justify-content: center;
   min-height: 48px;
-  margin: 18px 0 6px;
+  margin: 16px 0 8px;
 }
 .auth-btns {
   grid-column: 1/-1;
   display: grid;
   gap: 8px;
 }
-.auth-btns .gbtn {
-  width: 100%;
-}
-.login-acts .gbtn + .gbtn {
-  margin-top: 2px;
+.auth-btns .quiet {
+  justify-content: center;
+  min-height: 48px;
+  font-size: var(--t-3);
+  font-weight: 650;
 }
 .danger-link {
   color: var(--danger);
-  margin-top: 14px;
+  margin-top: 16px;
 }
 .danger-link:hover {
   color: var(--danger);
@@ -233,33 +247,29 @@
 /* install sheet */
 .install .primary {
   width: 100%;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .install .quiet {
   width: 100%;
   justify-content: center;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 .install-steps {
   margin: 16px 0 8px;
   padding: 0 1.6em 0 0;
   list-style: persian;
   display: grid;
-  gap: 10px;
-  font-size: 15px;
+  gap: 8px;
+  font-size: var(--t-3);
   line-height: 1.8;
   color: var(--ink-2);
 }
 .install-steps b {
-  font-weight: 600;
+  font-weight: 650;
   color: var(--ink);
 }
 .install .ic {
   width: 18px;
   height: 18px;
   vertical-align: -4px;
-}
-.auth-main + .gbtn {
-  border-radius: 999px;
-  box-shadow: none;
 }

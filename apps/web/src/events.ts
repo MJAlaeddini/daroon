@@ -1,7 +1,7 @@
 import { jOfKey, keyAdd, wdIndex, weekStart } from '@daroon/shared';
 import { ACT, reRenderReflect, setIntensity } from './actions';
 import { $ } from './core/util';
-import { pwTyped, submitCode, submitEmail, submitPassword, userTyped } from './features/account';
+import { pwTyped, submitCode, submitName, submitEmail, submitPassword, userTyped } from './features/account';
 import { addCustom, swapGuide } from './features/draft';
 import { closeStory } from './features/stories';
 import { breatheIn } from './features/breath';
@@ -13,7 +13,7 @@ import { DB } from './state/store';
 import { selectDay } from './ui/day-select';
 import { IC } from './ui/icons';
 import { TAB, go, refreshArchive, refreshExplore, refreshStone, renderView } from './ui/render';
-import { wordColour } from './views/explore';
+import { wordColours } from './views/explore';
 import { closeSheet, refreshArchiveSelOnly } from './ui/sheets';
 import { applyTheme, themeChanged } from './ui/theme';
 
@@ -76,13 +76,19 @@ document.addEventListener('submit', (e: any) => {
   const lp = e.target.closest('[data-form="loginPassword"]');
   if (lp) {
     e.preventDefault();
-    submitPassword(lp.username.value, lp.password.value, lp.elements.name?.value || '');
+    submitPassword(lp.username.value, lp.password.value);
     return;
   }
   const lc = e.target.closest('[data-form="loginCode"]');
   if (lc) {
     e.preventDefault();
-    submitCode(lc.code.value, lc.elements.name.value);
+    submitCode(lc.code.value, lc.elements.password?.value);
+    return;
+  }
+  const ln = e.target.closest('[data-form="loginName"]');
+  if (ln) {
+    e.preventDefault();
+    submitName(ln.elements.name.value);
     return;
   }
   const f = e.target.closest('[data-form="custom"]');
@@ -94,9 +100,9 @@ document.addEventListener('submit', (e: any) => {
     inp.value = '';
     S.customOpen = false;
     if (S.view === 'explore') {
-      // the word of one's own is breathed into the stone from where it was written
+      // the word of one's own gives its light to the stone from where it was written
       const key = 'custom:' + label;
-      breatheIn(inp, label, wordColour(key), () => {
+      void breatheIn(inp, wordColours(key)[0], () => {
         if (S.view !== 'explore') return;
         refreshStone();
         if (S.draft.items.some((x) => x.key === key)) engine.rippleAt(Math.PI / 2, key, true);
@@ -173,12 +179,6 @@ document.addEventListener('keydown', (e: any) => {
     else refreshArchiveSelOnly();
     $(`#calGrid [data-day="${n}"]`)?.focus();
   }
-});
-document.addEventListener('focusin', (e: any) => {
-  if (e.target.matches('input, textarea') && !isWide()) document.body.dataset.kb = '1';
-});
-document.addEventListener('focusout', (e: any) => {
-  if (e.target.matches('input, textarea')) document.body.dataset.kb = '0';
 });
 export let lastWide = isWide(),
   rT;

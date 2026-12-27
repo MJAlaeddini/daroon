@@ -254,3 +254,50 @@ describe('emotion stone: motion', () => {
     expect(JSON.stringify(a.frame())).toBe(JSON.stringify(b.frame()));
   });
 });
+
+describe('emotion stone: a feeling entering from its side', () => {
+  const entry = { x: 0.3, y: -0.7, back: false };
+  const run = (m: StoneMotion, s: number) => {
+    for (let t = 0; t < s; t += 0.05) m.update(0.05);
+  };
+  const started = () => {
+    const m = new StoneMotion();
+    m.snap(sel(['sadness']));
+    m.set(sel(['sadness', 'anger']), entry);
+    return m;
+  };
+  it('travels as a wave with both ends of the change in every frame, and is over within a second', () => {
+    const m = started();
+    run(m, 0.4);
+    const fr = m.frame();
+    expect(fr.wave).toMatchObject(entry);
+    expect(fr.wave!.p).toBeGreaterThan(0.2);
+    expect(fr.wave!.p).toBeLessThan(0.7);
+    for (const k of ['wf', 'wt'] as const) expect(fr.slots.reduce((s, x) => s + x[k], 0)).toBeCloseTo(1, 5);
+    run(m, 0.7);
+    expect(m.frame().wave).toBeUndefined();
+  });
+  it('ends as the same stone as any other way to choose it', () => {
+    const m = started();
+    run(m, 1.2);
+    const still = new StoneMotion();
+    still.snap(sel(['sadness', 'anger']));
+    const shape = (x: StoneMotion) => x.frame().slots.map((s) => [s.art, s.w.toFixed(4), s.turn.toFixed(4)]);
+    expect(shape(m)).toEqual(shape(still));
+  });
+  it('is quicker when hurried, and has no wave without an entry or with less motion', () => {
+    const m = started();
+    m.speed = 3;
+    run(m, 0.4);
+    expect(m.morphing).toBe(false);
+    const plain = new StoneMotion();
+    plain.set(sel(['anger']));
+    plain.update(0.05);
+    expect(plain.frame().wave).toBeUndefined();
+    const calm = new StoneMotion();
+    calm.reduced = true;
+    calm.set(sel(['anger']), entry);
+    calm.update(0.05);
+    expect(calm.frame().wave).toBeUndefined();
+  });
+});

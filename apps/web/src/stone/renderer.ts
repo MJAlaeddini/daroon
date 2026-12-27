@@ -47,7 +47,22 @@ export class GLStoneRenderer implements StoneRenderer {
     this.gl = gl;
     this.prog = program(gl, STONE_VS, STONE_FS);
     gl.useProgram(this.prog);
-    for (const n of ['uRes', 'uZoom', 'uOutline', 'uRows', 'uN', 'uA', 'uB', 'uM0', 'uM1', 'uM2', 'uWobble', 'uDark'])
+    for (const n of [
+      'uRes',
+      'uZoom',
+      'uOutline',
+      'uRows',
+      'uN',
+      'uA',
+      'uB',
+      'uM0',
+      'uM1',
+      'uM2',
+      'uW',
+      'uWave',
+      'uWobble',
+      'uDark',
+    ])
       this.u[n] = gl.getUniformLocation(this.prog, n);
     for (let i = 0; i < 6; i++) gl.uniform1i(gl.getUniformLocation(this.prog, `uT${i}`), i);
     gl.uniform1i(this.u.uOutline, 6);
@@ -187,6 +202,11 @@ export class GLStoneRenderer implements StoneRenderer {
     gl.uniform4fv(u.uM0, M0);
     gl.uniform4fv(u.uM1, M1);
     gl.uniform4fv(u.uM2, M2);
+    const W2 = new Float32Array(12);
+    fr.slots.forEach((s, i) => W2.set([s.wf, s.wt], i * 2));
+    gl.uniform2fv(u.uW, W2);
+    const wv = fr.wave;
+    gl.uniform4f(u.uWave, wv?.x ?? 0, wv?.y ?? 0, wv?.p ?? 0, wv ? (wv.back ? 2 : 1) : 0);
     gl.uniform1f(u.uWobble, fr.wobble);
     gl.uniform1i(u.uDark, opts.theme === 'dark' ? 1 : 0);
     gl.disable(gl.BLEND);

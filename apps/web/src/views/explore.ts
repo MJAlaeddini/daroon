@@ -2,13 +2,15 @@ import { REFINE, fa, labelOf } from '@daroon/shared';
 import { esc } from '../core/util';
 import { coreOf } from '../sculpture/engine';
 import { S } from '../state/app';
+import { WORD_COLOUR } from '../domain/lexicon';
 import { EMOTIONS } from '../stone/presets';
 import { IC } from '../ui/icons';
 import { progressBar } from './reflect';
 
 /* The twelve words are set like a short poem, three to a line, from the light feelings to the heavy ones. A touched word
-   is breathed into the one stone above them (features/breath.ts) and from then on wears its colour in the verse; the
-   words are not repeated anywhere else. Under the stone, the word touched last offers its finer words; a finer word
+   gives a drop of its light to the one stone above them (features/breath.ts) and from then on is the brightest word of
+   the verse, in a capsule of its colour, while the rest step back one shade with each choice (`data-n`); the words are not
+   repeated anywhere else. Under the stone, the word touched last offers its finer words; a finer word
    takes its place in the verse. Words of one's own sit on the line under the verse, worn the same way. */
 const VERSE: string[][] = [
   ['آرامش', 'امید', 'خوشحالی'],
@@ -19,10 +21,15 @@ const VERSE: string[][] = [
 
 type Item = { key: string; parent?: string | null; custom?: boolean };
 
-/** The colour a word wears: the middle colour of its stone (a finer word or a word of one's own takes its core's). */
-export function wordColour(key: string): string {
+/** A word's own colour for [night, day] (a finer word or a word of one's own takes its core's). */
+export function wordColours(key: string): [night: string, day: string] {
   const id = coreOf(key);
-  return id ? EMOTIONS[id].palette.middle : '#b9a6e8';
+  return (id && WORD_COLOUR[EMOTIONS[id].label]) || ['#bba8e6', '#6a55a3'];
+}
+/** The same for an element's `style`; with the class `fw`, `--wc` is then the one for the current theme. */
+export function wordVars(key: string): string {
+  const [night, day] = wordColours(key);
+  return `--wn:${night};--wd:${day}`;
 }
 /** The item a verse word stands for, if it is inside the stone (itself or one of its finer words). */
 const itemOf = (k: string): Item | undefined => S.draft.items.find((x: Item) => x.key === k || x.parent === k);
@@ -33,7 +40,7 @@ export function vExplore() {
       `<div class="v-line">${line
         .map(
           (k, i) =>
-            `${i ? '<i class="v-dot" aria-hidden="true"></i>' : ''}<button class="word" type="button" data-act="word" data-key="${k}" ${wordState(k)} style="--wc:${wordColour(k)}">${esc(wordLabel(k))}</button>`,
+            `${i ? '<i class="v-dot" aria-hidden="true"></i>' : ''}<button class="word fw" type="button" data-act="word" data-key="${k}" ${wordState(k)} style="${wordVars(k)}">${esc(wordLabel(k))}</button>`,
         )
         .join('')}</div>`,
   ).join('');
@@ -45,7 +52,7 @@ export function vExplore() {
       <div class="x-fine" id="xfine">${fineHTML()}</div>
     </div>
     <div class="x-words r" style="--i:3">
-      <div class="verse" id="field" role="group" aria-label="کلمه‌های احساس">${lines}</div>
+      <div class="verse" id="field" data-n="${S.draft.items.length}" role="group" aria-label="کلمه‌های احساس">${lines}</div>
       <div class="x-own" id="tray">${trayHTML()}</div>
     </div>
     <div class="x-bar r" style="--i:4" id="xbar">${xbarHTML()}</div>
@@ -68,10 +75,10 @@ export function fineHTML(): string {
   if (!it || it.custom) return '';
   const par = it.parent && REFINE[it.parent] ? it.parent : null;
   if (!par) return '';
-  return `<span class="x-q">دقیق‌تر بگی؟</span>${REFINE[par]
+  return `<span class="x-q">دقیق‌تر:</span>${REFINE[par]
     .map(
       (r) =>
-        `<button class="rf" type="button" data-act="refine" data-i="${d.focus}" data-key="${r}" aria-pressed="${it.key === r}" style="--wc:${wordColour(r)}">${r}</button>`,
+        `<button class="rf fw" type="button" data-act="refine" data-i="${d.focus}" data-key="${r}" aria-pressed="${it.key === r}" style="${wordVars(r)}">${r}</button>`,
     )
     .join('')}`;
 }
@@ -84,7 +91,7 @@ export function trayHTML() {
     .filter(([it]) => it.custom)
     .map(
       ([it, i]) =>
-        `<button class="word" type="button" data-act="removeSel" data-i="${i}" aria-pressed="true" aria-label="${esc(labelOf(it.key))}، برداشتن" style="--wc:${wordColour(it.key)}">${esc(labelOf(it.key))}</button>`,
+        `<button class="word fw" type="button" data-act="removeSel" data-i="${i}" aria-pressed="true" aria-label="${esc(labelOf(it.key))}، برداشتن" style="${wordVars(it.key)}">${esc(labelOf(it.key))}</button>`,
     )
     .join('<i class="v-dot" aria-hidden="true"></i>');
   return `<span class="vh" role="status">${n ? `${fa(n)} از ${fa(3)} کلمه` : 'هنوز کلمه‌ای انتخاب نشده'}</span>${own || n < 3 ? `<div class="v-line">${own}${own && n < 3 ? '<i class="v-dot" aria-hidden="true"></i>' : ''}${n < 3 ? customHTML() : ''}</div>` : ''}`;
@@ -96,9 +103,11 @@ export function customHTML() {
     : `<button class="link" data-act="openCustom">با کلمه‌ی خودم بگم</button>`;
 }
 export function xbarHTML() {
-  const n = S.draft.items.length;
+  const n = S.draft.items.length,
+    // the chosen feelings go along on the button as three small lights, in their own colours
+    dots = S.draft.items.map((it: Item) => `<i style="${wordVars(it.key)}"></i>`).join('');
   const side = S.editing
     ? '<button class="x-help" data-act="back">انصراف</button>'
     : `<button class="x-help" data-act="toGuide">${IC.apB}نمی‌دونم؛ کمکم کن</button>`;
-  return `${side}<button class="primary" data-act="toReflect" ${n ? '' : 'disabled'}>ادامه${n ? ` <small class="num">${fa(n)} کلمه</small>` : ''}</button>`;
+  return `${side}<button class="primary" data-act="toReflect" ${n ? '' : 'disabled'}>ادامه${n ? ` <span class="vh">با ${fa(n)} کلمه</span><span class="cdots" aria-hidden="true">${dots}</span>` : ''}</button>`;
 }

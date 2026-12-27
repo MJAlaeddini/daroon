@@ -26,6 +26,12 @@ The single-file prototype (`docs/prototype/daroon.html`) was split into modules 
 
 The interface layer is typed loosely for now (`strict: false`) because it came straight from the prototype; new code (`net/`, `features/sync.ts`, `packages/shared`, the whole API) is fully `strict`. Suggestion: whenever you work on one of the interface modules, tighten its types.
 
+### Look
+
+- One scale for the whole interface: gaps 4 8 12 16 24 32 48, seven type sizes (`--t-1`…`--t-7`), three weights and four radii. `test/scale.test.ts` fails when a style leaves it.
+- Every feeling has one colour for night and one for day (`WORD_COLOUR` in `domain/lexicon.ts`); capsules, bars and marks are made from it. In a view, `wordVars(key)` with the class `fw` gives an element that colour as `--wc`.
+- A word chosen in the picker sends a drop of light to the stone (`features/breath.ts`), and the feeling spreads from where it lands (`StoneMotion.set(feelings, entry)`, drawn by `waveAt` in `stone/glsl.ts`). The wave only changes how a mix arrives; what a mix looks like is decided in `stone/resolve.ts`.
+
 ### Sync
 
 - Every entry has `updatedAt`; `syncedAt` records the version last delivered to the server. Any entry where the two differ still has to travel.
@@ -68,7 +74,8 @@ Each module has a `routes.ts` (HTTP input and validation) and a `service.ts` (lo
 
 ## Security
 
-- Nobody needs an account to start: the welcome page goes straight into the app, and after the first check-in a sheet offers to keep the traces (once, and only when the server answers). An account is a display name (any script), a Latin username and a password (scrypt); `GET /auth/username?u=` says whether a username is free and offers free ones close to it.
+- Nobody needs an account to start: the welcome page goes straight into the app, and after the first check-in a sheet offers to keep the traces (once, and only when the server answers). An account is a Latin username and a password (scrypt); a display name (any script) is asked once it is made and can be skipped (`PATCH /me`); `GET /auth/username?u=` says whether a username is free and offers free ones close to it.
+- A forgotten password is replaced with an emailed code (`POST /auth/password/reset`, which also signs every device out). This needs SMTP, and an address the person added to their account themselves, proven by a code (`PUT /me/email`). Without SMTP the app says plainly that it cannot be recovered.
 - Six-digit login code, ten-minute lifetime, five attempts, at most five codes per hour per address, and per-IP rate limits.
 - The database stores only an HMAC of each code and the SHA-256 of each session token.
 - Cookie is `httpOnly`, `SameSite=Lax`, `Secure` in production and scoped to `/api`; state-changing requests must come from the app's own origin and carry JSON.

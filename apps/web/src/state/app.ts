@@ -1,8 +1,8 @@
 import { jMonthLen, jOfKey, keyOfJ, todayKey, type SceneId } from '@daroon/shared';
 import { guideMods } from '../domain/guide';
-import { HOME_LABS, NEU_LABS } from '../domain/lexicon';
-import { aggregate, daySpec, entrySpec } from '../domain/specs';
-import { engine } from '../stage/stage';
+import { HOME_LABS, NEU_LABS, palFor } from '../domain/lexicon';
+import { aggregate, daySpec, entrySpec, todaySoFar } from '../domain/specs';
+import { engine, setAura } from '../stage/stage';
 import { DB, dayList } from './store';
 import { patternData } from '../views/patterns';
 
@@ -101,6 +101,7 @@ export function syncEngine() {
       spec = aggregate(list, 'm' + j.jy + j.jm);
     }
   } else if (v === 'patterns') spec = patternData().spec;
+  else if (v === 'today' && !S.draft.items.length && todaySoFar()) spec = todaySoFar();
   else
     spec = {
       items: S.draft.items.map((i) => ({ key: i.key, color: i.color })),
@@ -108,6 +109,7 @@ export function syncEngine() {
       intensity: v === 'reflect' ? S.draft.intensity : 2,
     };
   engine.setSpec(spec);
+  setAura(spec.items.map((x) => palFor(x.key, x.color)[1]));
   engine.neuT = v === 'today' || v === 'login' ? HOME_LABS : NEU_LABS;
   engine.mod =
     v === 'guide'

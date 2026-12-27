@@ -1,7 +1,7 @@
 import { authButtonsHTML } from '../features/account';
 import { fa, fmtDay } from '@daroon/shared';
 import { $, esc } from '../core/util';
-import { avatarHTML } from '../features/account';
+import { accountName, authCfg, avatarHTML } from '../features/account';
 import { mqReduce, reduced } from '../sculpture/engine';
 import { Stage, grow, pickAnchor, usingGL } from '../stage/stage';
 import { S, syncEngine } from '../state/app';
@@ -95,7 +95,7 @@ export function stepEntry(d: number) {
   S.entry = next.id;
   L.innerHTML = GRAB + entryDetailHTML(next, S.entFrom === 'day');
   // stepping: only the words slide over from their side; nothing else replays its entrance
-  L.querySelector('.ed')?.classList.add('calm');
+  L.querySelector('.edv')?.classList.add('calm');
   L.querySelector('.ed-info')?.classList.add('step', d > 0 ? 'fwd' : 'back');
   syncEngine();
   requestAnimationFrame(() => {
@@ -204,14 +204,18 @@ export function settingsHTML() {
   if (page === 'account')
     return `<div class="sheet-top"><span></span><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
   <div class="sheet-scroll set">
-    <section class="profile">${avatarHTML(72)}<div><h2 class="ed" style="font-size:24px" tabindex="-1" data-autofocus>${acc ? esc(acc.name) : 'بدون حساب'}</h2>
+    <section class="profile">${avatarHTML(72)}<div><h2 class="ed" tabindex="-1" data-autofocus>${acc ? esc(accountName()) : 'بدون حساب'}</h2>
       <p class="fine">${acc ? `${acc.provider === 'google' ? 'با Google' : acc.provider === 'password' ? `<bdi dir="ltr">@${esc(acc.username || '')}</bdi>` : 'با ایمیل'} · از ${fmtDay(acc.since, { weekday: false })}` : 'ردپاها فقط روی همین دستگاه هستن.'}</p></div>
       <div class="pstats"><div><b class="num">${fa(all.length)}</b><span>ردپا</span></div><div><b class="num">${fa(days)}</b><span>روز</span></div><div><b class="num">${fa(words)}</b><span>کلمه‌ی متفاوت</span></div></div>
       ${acc ? '' : `<div class="auth-btns">${authButtonsHTML()}</div>`}</section>
-    <section class="set-sec rows">${canInstall() ? row('installApp', 'نصب روی گوشی', 'از صفحه‌ی اصلی، مثل یه برنامه باز می‌شه') : ''}${row('setPage', 'تنظیمات و ظاهر', 'حال‌وهوای بصری، حرکت، داده‌ها')}${row('aboutPage', 'درباره‌ی کلمه‌ها و شکل‌ها', 'پژوهش‌ها و این‌که شکل چه چیزی نیست')}</section>
+    <section class="set-sec rows">${acc ? row('editName', 'اسمت', acc.name ? esc(acc.name) : 'چی صدات کنیم؟') : ''}${
+      acc?.username && (acc.email || authCfg.email)
+        ? row('addEmail', 'ایمیل', acc.email ? `<bdi dir="ltr">${esc(acc.email)}</bdi>` : 'برای وقتی که رمزت یادت بره')
+        : ''
+    }${canInstall() ? row('installApp', 'نصب روی گوشی', 'از صفحه‌ی اصلی، مثل یه برنامه باز می‌شه') : ''}${row('setPage', 'تنظیمات و ظاهر', 'حال‌وهوای بصری، حرکت، داده‌ها')}${row('aboutPage', 'درباره‌ی کلمه‌ها و شکل‌ها', 'پژوهش‌ها و این‌که شکل چه چیزی نیست')}</section>
     ${
       acc
-        ? `<section class="set-sec"><button class="outline danger" data-act="signOut">خروج از حساب</button><p class="fine" style="margin-top:8px">ردپاها روی این دستگاه می‌مونن.</p>
+        ? `<section class="set-sec"><button class="outline danger" data-act="signOut">خروج از حساب</button><p class="fine">ردپاها روی این دستگاه می‌مونن.</p>
       <button class="link danger-link" data-act="${S.deleteArm ? 'deleteYes' : 'deleteAsk'}">${S.deleteArm ? 'مطمئنی؟ حساب و همه‌ی ردپاهاش از همه‌ی دستگاه‌ها پاک می‌شه' : 'حذف حساب'}</button></section>`
         : ''
     }

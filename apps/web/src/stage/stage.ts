@@ -1,3 +1,4 @@
+import { hexToLab, labToHex } from '../core/color';
 import { $, $$, clamp, lerp } from '../core/util';
 import { Engine, habit, isDark, isSpectrum, reduced } from '../sculpture/engine';
 import { processTraces } from '../sculpture/traces';
@@ -24,6 +25,28 @@ export const grow = (r) => ({
 /* the stone's art is a square whose body fills about 62% of it; ZOOM sizes it so the body fills the anchor the way the
    anchor's data-scale asks */
 const ZOOM = 1 / 0.62;
+/* a very faint light of the feelings' own colours behind the stone (none for the resting stone): two layers take turns, so
+   one colour fades into the next */
+const auras = [0, 1].map(() => {
+  const el = document.createElement('i');
+  el.className = 'aura-in';
+  stageEl.prepend(el);
+  return el;
+});
+let auraOf = '';
+export function setAura(colours: string[]) {
+  // halfway between the first and the last: the mean of three is mud
+  const a = hexToLab(colours[0] ?? '#000000'),
+    b = hexToLab(colours[colours.length - 1] ?? '#000000'),
+    c = colours.length ? labToHex(a.map((x, k) => (x + b[k]) / 2)) : '';
+  if (c === auraOf) return;
+  auraOf = c;
+  auras.reverse();
+  auras[1].classList.remove('on');
+  if (!c) return;
+  auras[0].style.setProperty('--au', c);
+  auras[0].classList.add('on');
+}
 export function drawStage() {
   renderer.draw(engine.frame(), { theme: ground(), zoom: (ZOOM * Stage.scale) / BLEED });
 }
