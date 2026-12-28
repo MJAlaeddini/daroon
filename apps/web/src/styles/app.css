@@ -486,6 +486,21 @@ body[data-flow='1'] #views {
 .view.leaving.sliding {
   animation: none;
 }
+/* into and out of a check-in the pages lean sideways: the old one a little ahead of the way, the new one's words from
+   behind it (the stone flies on its own) */
+.view.leaving.lean {
+  animation-name: leaveSide;
+}
+.view.enter.lean :is(.x-words, .r-body, .g-body) {
+  animation: stepIn 0.5s var(--ease) both;
+  animation-delay: var(--d0, 0ms);
+}
+@keyframes leaveSide {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--dir, 1) * 16px));
+  }
+}
 .view.veil {
   animation: fade 0.5s var(--ease) both;
   animation-delay: var(--d0, 0ms);
@@ -734,10 +749,10 @@ body[data-flow='1'] #views {
 }
 .anchor-home {
   /* sized by the screen's height too, so both ways in are on the first screen of a small phone */
-  width: min(70vw, 37vh, 400px);
+  width: min(66vw, 30vh, 400px);
   aspect-ratio: 1;
   max-width: 100%;
-  margin-block: -14px -8px;
+  margin-block: 4px 0;
 }
 .filaments {
   position: absolute;
@@ -840,7 +855,7 @@ body[data-flow='1'] #views {
   display: grid;
   gap: 8px;
   margin-top: 16px;
-  padding: 12px 12px 8px;
+  padding: 12px 16px 8px;
   border-radius: var(--r-l);
   background: var(--glass);
   box-shadow:
@@ -867,7 +882,7 @@ body[data-flow='1'] #views {
 .wk {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 0;
 }
 .wk-day {
   display: grid;
@@ -893,7 +908,7 @@ body[data-flow='1'] #views {
   line-height: 1.6;
 }
 .wk-tr {
-  --mk: 34px;
+  --mk: 30px;
   width: 44px;
   height: 44px;
   display: grid;
@@ -992,7 +1007,7 @@ body[data-flow='1'] #views {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   margin-top: 24px;
-  padding: 12px 4px 12px;
+  padding: 16px;
   border-radius: var(--r-l);
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -1056,15 +1071,37 @@ body[data-flow='1'] #views {
   background: var(--accent);
 }
 .done-acts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 100%;
   margin-top: 24px;
   animation: rise 0.6s 2s var(--ease) both;
 }
+/* two buttons of one shape and size */
+.done-acts > * {
+  justify-content: center;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: var(--t-3);
+  font-weight: 650;
+}
+/* the main one on the left, as in every step before */
+.done-acts .primary {
+  order: 1;
+}
+.done-acts .quiet {
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
 .done .flyer {
   z-index: 2;
+}
+.dn-day .wk-tr {
+  --mk: 28px;
+  width: 40px;
+  height: 40px;
 }
 #doneSlot .wk-empty {
   position: absolute;
@@ -1112,9 +1149,9 @@ body[data-flow='1'] #views {
   min-width: 0;
 }
 .anchor-explore {
-  width: clamp(150px, calc(100svh - 490px), 310px);
+  width: clamp(132px, calc(100svh - 534px), 300px);
   aspect-ratio: 1;
-  margin-block: 0 -6px;
+  margin-block: 8px 4px;
 }
 /* under the stone: the finer words of the feeling touched last; the line keeps its height */
 .x-fine {
@@ -1182,7 +1219,7 @@ body[data-flow='1'] #views {
   display: grid;
   justify-items: center;
   gap: 4px;
-  margin-top: 4px;
+  margin-top: 16px;
 }
 .v-line {
   display: flex;
@@ -1317,8 +1354,9 @@ body[data-flow='1'] #views {
   flex-wrap: wrap;
   max-width: 100%;
 }
-.x-own .custom {
-  width: min(100%, 360px);
+.x-own .v-line:has(.custom) {
+  margin-top: 12px;
+  width: min(100%, 420px);
 }
 /* the foot: «I don't know» is a glass button, the same height as «go on» */
 .x-bar {
@@ -1330,10 +1368,9 @@ body[data-flow='1'] #views {
   padding-block: 16px calc(16px + env(safe-area-inset-bottom, 0px));
 }
 .x-help {
-  flex: 1 1 0;
-  min-width: 0;
+  flex: none;
   min-height: 56px;
-  padding: 0 12px;
+  padding: 0 24px;
   border-radius: 999px;
   display: inline-flex;
   align-items: center;
@@ -1363,9 +1400,9 @@ body[data-flow='1'] #views {
   background: color-mix(in oklab, var(--surface) 86%, transparent);
 }
 .x-bar .primary {
-  flex: 1.05 1 0;
+  flex: 1 1 0;
   min-width: 0;
-  padding: 0 16px;
+  padding: 0 24px;
 }
 /* the button's ground is the other theme's, so its lights always take the feelings' night colours */
 .cdots {
@@ -1379,12 +1416,6 @@ body[data-flow='1'] #views {
   background: var(--wn);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--cta-fg) 12%, transparent);
 }
-@media (max-width: 379px) {
-  .x-help {
-    font-size: var(--t-2);
-    padding: 0 12px;
-  }
-}
 .empty-note {
   margin: 0;
   font-size: var(--t-2);
@@ -1393,10 +1424,29 @@ body[data-flow='1'] #views {
   padding: 12px 0;
   border-block: 1px dashed var(--line);
 }
+/* a word of one's own: one capsule, the word and its button inside it */
 .custom {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   align-items: center;
+  width: 100%;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  transition: box-shadow 0.2s;
+  animation: rise 0.3s var(--ease) both;
+}
+.custom:focus-within {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 60%, transparent),
+    0 0 0 4px color-mix(in oklab, var(--accent) 14%, transparent);
+}
+.custom .inp,
+.custom .inp:focus {
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 .inp {
   flex: 1;
@@ -1425,18 +1475,22 @@ body[data-flow='1'] #views {
   box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 16%, transparent);
 }
 .addbtn {
+  flex: none;
   min-height: 48px;
-  padding: 0 16px;
-  border-radius: var(--r-m);
-  border: 1px solid var(--line-2);
+  padding: 0 24px;
+  border-radius: 999px;
   font-size: var(--t-2);
   font-weight: 650;
-  color: var(--ink-2);
-  transition: 0.2s;
+  color: var(--cta-fg);
+  background: var(--cta-bg);
+  transition:
+    background 0.2s,
+    color 0.2s;
 }
-.addbtn:hover {
-  color: var(--ink);
-  border-color: var(--ink-3);
+/* nothing written yet: the button waits */
+.custom:has(.inp:placeholder-shown) .addbtn {
+  color: var(--ink-3);
+  background: color-mix(in oklab, var(--ink) 8%, transparent);
 }
 .addbtn:disabled {
   opacity: 0.45;
@@ -1905,9 +1959,6 @@ button.hw[aria-expanded='true'] {
   text-decoration: none;
 }
 /* the stone is largest where it is the answer (strength) and steps back as the questions take over */
-.r-grid .anchor-reflect {
-  transition: width 0.55s var(--ease);
-}
 .r-grid[data-step='strength'] .anchor-reflect {
   width: min(64vw, 29vh, 260px);
   touch-action: none;
@@ -1924,8 +1975,31 @@ button.hw[aria-expanded='true'] {
   justify-items: center;
   text-align: center;
 }
+/* one question leaves to the side, the next arrives from the other (--dir: 1 forward, -1 back; actions.goStep); the
+   buttons below stay where they are */
+.r-body.out > :not(.acts) {
+  animation: stepOut 0.17s var(--ease-in) both;
+}
+.r-body.out {
+  pointer-events: none;
+}
 .r-body.swap > * {
-  animation: rise 0.6s var(--ease) both;
+  animation: stepIn 0.42s var(--ease) both;
+}
+.r-body.swap > .acts {
+  animation: fade 0.2s var(--ease) both;
+}
+@keyframes stepOut {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--dir, 1) * 16px));
+  }
+}
+@keyframes stepIn {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir, 1) * -24px));
+  }
 }
 .r-body.swap > :nth-child(2) {
   animation-delay: 40ms;
@@ -1933,7 +2007,7 @@ button.hw[aria-expanded='true'] {
 .r-body.swap > :nth-child(3) {
   animation-delay: 80ms;
 }
-.r-body.swap > :nth-child(n + 4) {
+.r-body.swap > :nth-child(n + 4):not(.acts) {
   animation-delay: 120ms;
 }
 .r-caps {
@@ -1987,96 +2061,88 @@ button.hw[aria-expanded='true'] {
   color: var(--accent);
   background: color-mix(in oklab, var(--accent) 10%, transparent);
 }
-/* the strength meter: a track coloured by the feeling, filled from the right as far as the choice; the thumb's halo
-   grows with it. --lvl is 0, 0.5 or 1 (actions.setIntensity), and everything follows it on the compositor. */
+/* the strength bar: glass in three parts, filled from the right with the feeling's colour. --f is how much of it is
+   filled (a third per part, or wherever the finger holds it); the fill only slides, so it stays on the compositor. */
 .r-meter {
-  --thumb: 30px;
   display: grid;
-  gap: 8px;
+  gap: 12px;
   width: min(100%, 440px);
   margin-top: 8px;
-  touch-action: none;
 }
 .r-track {
   position: relative;
-  height: var(--thumb);
-  cursor: pointer;
-}
-.r-track::before,
-.r-fill {
-  content: '';
-  position: absolute;
-  inset-inline: calc(var(--thumb) / 2);
-  top: calc(50% - 4px);
-  height: 8px;
-  border-radius: 999px;
-}
-.r-track::before {
-  background: color-mix(in oklab, var(--ink) 10%, transparent);
-}
-.r-fill {
-  background: linear-gradient(270deg, var(--c0, var(--accent)), var(--c1, var(--accent)), var(--c2, var(--accent)));
-  transform-origin: right center;
-  scale: max(var(--lvl), 0.001) 1;
-  transition: scale 0.45s var(--ease);
-}
-/* the thumb's box is as wide as the track, so a percentage of its own width is a distance along the track */
-.r-thumb {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  translate: calc(var(--lvl) * -1 * (100% - var(--thumb))) 0;
-  transition: translate 0.45s var(--ease);
-}
-.r-thumb i {
-  position: absolute;
-  right: 0;
-  top: 0;
-  width: var(--thumb);
-  height: var(--thumb);
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow:
-    inset 0 0 0 7px color-mix(in oklab, var(--c1, var(--accent)) 85%, var(--ink)),
-    0 4px 12px -4px rgba(0, 0, 0, 0.35);
-}
-.r-thumb i::before {
-  content: '';
-  position: absolute;
-  inset: -10px;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in oklab, var(--c1, var(--accent)) 55%, transparent),
-    transparent
-  );
-  opacity: calc(0.35 + var(--lvl) * 0.55);
-  scale: calc(0.8 + var(--lvl) * 0.7);
-  transition:
-    opacity 0.45s var(--ease),
-    scale 0.45s var(--ease);
-  z-index: -1;
-}
-.r-stops {
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
+  height: 64px;
+  border-radius: 999px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  background: var(--glass);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-line),
+    inset 0 1px 0 var(--glass-hi);
 }
-.r-stops button {
-  min-height: 44px;
+.r-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--c1, var(--accent)) 46%, var(--surface));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  translate: calc((1 - var(--f)) * 100%) 0;
+  transition: translate 420ms var(--spring-settle);
+}
+/* the grip at the fill's edge says it can be pulled */
+.r-fill::after {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 4px;
+  height: 24px;
+  margin-top: -12px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 80%, transparent);
+  transition: scale 200ms var(--ease);
+}
+.r-meter.drag .r-track {
+  cursor: grabbing;
+}
+.r-meter.drag .r-fill {
+  transition: none;
+}
+.r-meter.drag .r-fill::after {
+  scale: 1 1.3;
+}
+.r-track button {
+  min-height: 64px;
+  text-align: center;
   font-size: var(--t-3);
-  font-weight: 400;
+  font-weight: 650;
   color: var(--ink-3);
   transition: color 0.25s;
 }
-.r-stops button:first-child {
-  text-align: right;
-}
-.r-stops button:last-child {
-  text-align: left;
-}
-.r-stops button[aria-checked='true'] {
+.r-track button[aria-checked='true'] {
   color: var(--ink);
-  font-weight: 650;
+}
+/* the parts under the fill */
+.r-track button:has(~ button[aria-checked='true']) {
+  color: color-mix(in oklab, var(--ink) 78%, transparent);
+}
+.r-track button:focus-visible {
+  outline-offset: -8px;
+  border-radius: 999px;
+}
+/* a finger pulling the bar or holding the stone never selects text */
+.r-meter,
+.r-stage,
+.x-words,
+#stage {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 .r-say {
   margin: 0;
@@ -2224,7 +2290,7 @@ button.hw[aria-expanded='true'] {
   }
   .g-body > .acts > *,
   .r-body > .acts > * {
-    padding: 0 12px;
+    padding: 0 16px;
   }
   :root.kb-up .x-grid,
   :root.kb-up .g-grid,
@@ -2290,7 +2356,6 @@ button.hw[aria-expanded='true'] {
     padding: 4px 16px 4px;
   }
   .r-meter {
-    --thumb: 34px;
     width: 100%;
   }
   .r-say {
@@ -2547,7 +2612,7 @@ button.hw[aria-expanded='true'] {
 /* the month reads as a mood map, not a grid of buttons: no tiles, a day with a mark is its number and its shape,
    an empty day only a faint number */
 .day {
-  --mk: 38px;
+  --mk: 31px;
   position: relative;
   display: grid;
   grid-template-rows: auto 1fr;
@@ -2779,7 +2844,7 @@ button.hw[aria-expanded='true'] {
 }
 /* the week: no boxes; the chosen day alone gets a soft glass capsule */
 .wpill {
-  --mk: 32px;
+  --mk: 30px;
   position: relative;
   isolation: isolate;
   display: grid;
@@ -3998,19 +4063,14 @@ body[data-view='login'] .topbar {
 }
 .login-stage {
   position: relative;
-  width: min(86vw, 420px, 44vh);
-  width: min(86vw, 420px, 44dvh);
+  width: min(84vw, 440px, 46vh);
+  width: min(84vw, 440px, 46dvh);
   aspect-ratio: 1;
   align-self: center;
 }
 .anchor-login {
   position: absolute;
-  inset: 8%;
-}
-.login-copy {
-  display: grid;
-  gap: 8px;
-  max-width: 520px;
+  inset: 0;
 }
 .login .hero {
   font-size: var(--t-7);
@@ -4018,15 +4078,22 @@ body[data-view='login'] .topbar {
 .login-acts {
   display: grid;
   justify-items: center;
-  gap: 4px;
-  width: min(100%, 380px);
-  margin-top: 16px;
+  gap: 12px;
+  width: min(100%, 264px);
+  margin-top: 24px;
 }
-.login-acts .quiet {
-  min-height: 48px;
-  padding-inline: 24px;
+/* two ways in, one shape: the second is only an outline of the first */
+.login-acts > * {
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  border-radius: 999px;
   font-size: var(--t-3);
   font-weight: 650;
+}
+.login-acts .quiet {
+  color: var(--ink-2);
+  box-shadow: inset 0 0 0 1px var(--line-2);
 }
 @media (min-width: 1000px) {
   .login-stage {

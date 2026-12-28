@@ -114,11 +114,13 @@ interface Field {
   /** what its line says while there is nothing to answer */
   hint?: string;
   password?: boolean;
+  /** what goes in is Latin: the field reads from the left, like every sign-in page */
+  latin?: boolean;
   after?: string;
 }
 /** A field: its label, itself, and a line kept free underneath for what it has to say (read out with the field). */
 const field = (f: Field) => {
-  const input = `<input class="inp${f.password ? ' latin' : ''}" id="${f.id}" ${f.attrs} aria-describedby="${f.id}Msg">`;
+  const input = `<input class="inp${f.password || f.latin ? ' latin' : ''}"${f.password || f.latin ? ' dir="ltr"' : ''} id="${f.id}" ${f.attrs} aria-describedby="${f.id}Msg">`;
   return `<div class="fld"><label for="${f.id}">${f.label}</label>${
     f.password
       ? `<div class="pw">${input}<button type="button" class="pw-eye" data-act="pwToggle" aria-label="نمایش رمز" aria-pressed="false">${IC.eye}</button></div>`
@@ -130,9 +132,11 @@ const newPasswordField = (label: string) =>
     id: 'loginPw',
     label,
     password: true,
-    attrs:
-      'name="password" type="password" autocomplete="new-password" enterkeyhint="done" maxlength="128" placeholder="دست‌کم ۸ حرف" required',
-    hint: login.mode === 'signup' && login.step === 'password' ? 'یادت بمونه؛ بدون ایمیل برنمی‌گرده.' : '',
+    attrs: 'name="password" type="password" autocomplete="new-password" enterkeyhint="done" maxlength="128" required',
+    hint:
+      login.mode === 'signup' && login.step === 'password'
+        ? 'دست‌کم ۸ حرف. یادت بمونه؛ بدون ایمیل برنمی‌گرده.'
+        : 'دست‌کم ۸ حرف.',
   });
 /** The welcome of each step: a title and one sentence. */
 function stepText(): [title: string, lead: string] {
@@ -180,7 +184,7 @@ export function loginSheetHTML() {
     return page(`<div id="gsiBtn" class="gsi"></div>${err}${more(quiet('loginPassword', 'با نام کاربری و رمز'))}`);
   if (login.step === 'code')
     return page(`<form class="authform" data-form="loginCode" novalidate>
-      ${field({ id: 'loginCode', label: 'کد', attrs: `name="code" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="${login.purpose === 'reset' ? 'next' : 'done'}" maxlength="6" dir="ltr" pattern="[0-9۰-۹]*" required` })}
+      ${field({ id: 'loginCode', label: 'کد', latin: true, attrs: `name="code" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="${login.purpose === 'reset' ? 'next' : 'done'}" maxlength="6" pattern="[0-9۰-۹]*" required` })}
       ${login.purpose === 'reset' ? newPasswordField('رمز تازه') : ''}
       ${go(login.purpose === 'reset' ? 'عوض کردن رمز' : login.purpose === 'add' ? 'اضافه کردن' : 'ورود')}</form>
       ${more(quiet('loginResend', 'یه کد دیگه') + quiet('loginEmailBack', 'تغییر ایمیل'))}`);
@@ -191,19 +195,20 @@ export function loginSheetHTML() {
     if (login.purpose === 'reset' && !authCfg.email)
       return page(more(quiet('loginSignup', 'ساختن حساب تازه') + quiet('loginPassword', 'برگشت')));
     return page(`<form class="authform" data-form="loginEmail" novalidate>
-      ${field({ id: 'loginEmailInput', label: 'ایمیل', attrs: `name="email" type="email" inputmode="email" autocomplete="email" enterkeyhint="done" dir="ltr" value="${esc(login.email)}" required` })}
+      ${field({ id: 'loginEmailInput', label: 'ایمیل', latin: true, attrs: `name="email" type="email" inputmode="email" autocomplete="email" enterkeyhint="done" placeholder="name@example.com" value="${esc(login.email)}" required` })}
       ${go('فرستادن کد')}</form>${more(back)}`);
   }
   const up = login.mode === 'signup';
-  /* labels sit above their fields on the right; hints are Persian and read from the right; what is typed in the
-     Latin fields runs left to right but stays against the right edge (auth.css) */
+  /* labels and hints are Persian, on the right; the fields themselves hold Latin and read from the left (auth.css) */
   return page(`<form class="authform" data-form="loginPassword" novalidate>
       ${field({
         id: 'loginUser',
         label: 'نام کاربری',
-        attrs: `name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="24" placeholder="${up ? 'با حروف انگلیسی، مثلاً yahya' : 'با حروف انگلیسی'}" value="${esc(login.user)}" required`,
+        latin: true,
+        hint: up ? 'با حروف انگلیسی' : '',
+        attrs: `name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="24" placeholder="yahya" value="${esc(login.user)}" required`,
         after: up ? '<div class="auth-sug" id="userSug" hidden></div>' : '',
-      }).replace('class="inp"', 'class="inp latin"')}
+      })}
       ${
         up
           ? newPasswordField('رمز')
@@ -212,7 +217,7 @@ export function loginSheetHTML() {
               label: 'رمز',
               password: true,
               attrs:
-                'name="password" type="password" autocomplete="current-password" enterkeyhint="done" maxlength="128" placeholder="رمزت" required',
+                'name="password" type="password" autocomplete="current-password" enterkeyhint="done" maxlength="128" required',
               after: '<button type="button" class="link" data-act="loginForgot">رمزم یادم رفته</button>',
             })
       }

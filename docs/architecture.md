@@ -31,6 +31,9 @@ The interface layer is typed loosely for now (`strict: false`) because it came s
 - One scale for the whole interface: gaps 4 8 12 16 24 32 48, seven type sizes (`--t-1`…`--t-7`), three weights and four radii. `test/scale.test.ts` fails when a style leaves it.
 - Every feeling has one colour for night and one for day (`WORD_COLOUR` in `domain/lexicon.ts`); capsules, bars and marks are made from it. In a view, `wordVars(key)` with the class `fw` gives an element that colour as `--wc`.
 - A word chosen in the picker sends a drop of light to the stone (`features/breath.ts`), and the feeling spreads from where it lands (`StoneMotion.set(feelings, entry)`, drawn by `waveAt` in `stone/glsl.ts`). The wave only changes how a mix arrives; what a mix looks like is decided in `stone/resolve.ts`.
+- The stone keeps to its own space: `drawStage` centres it by its shape in the anchor's box and shrinks it when the shape would reach past 92% of it. Leave the air around it in the layout; an anchor never needs a negative margin.
+- Pages and steps of a check-in lean one way going forward and the other way coming back (`--dir`, set in `renderView` and `goStep`), while the stone flies between its two sizes (`flyToAnchor`).
+- Labels and hints are Persian, on the right. A field that holds Latin (username, password, email, code) is a left-to-right box (`latin: true` in `features/account.ts`).
 
 ### Sync
 

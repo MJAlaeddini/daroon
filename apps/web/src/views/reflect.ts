@@ -20,7 +20,7 @@ import { IC } from '../ui/icons';
 /* ═════════════════════════ the check-in, step by step ═════════════════════════
    After the words (step 1, views/explore.ts or the guide), one thing per screen: how strong it was, where and with
    whom, one small question about what was going on, a line of one's own. The stone stays with every step. Every
-   step after the first can save right there («ثبت همین‌جا»); nothing but the words is required. */
+   step after the first can save right there («تا همین‌جا کافیه»); nothing but the words is required. */
 export const STEPS = ['strength', 'where', 'ask', 'note'] as const;
 export type Step = (typeof STEPS)[number];
 export const stepOf = (): Step => STEPS[Math.max(0, Math.min(STEPS.length - 1, S.draft.step || 0))];
@@ -65,16 +65,18 @@ export const LEVEL_SAY: Record<Intensity, string> = {
 };
 const NOTE_STARTERS = ['چی باعثش شد', 'الان دلم می‌خواد', 'یه لحظه‌ش که یادم مونده'];
 
-/** «How strong?» as a track coloured by the first word: the fill and the thumb follow the choice, and a finger or
-    the mouse can drag along it (events.ts); the three stops are ordinary radio buttons for keyboards and readers. */
+/** «How strong?» as one glass bar in three parts, filled with the first word's colour as far as the choice. A finger or
+    the mouse can pull the fill along (events.ts), and it settles on the part it was let go in; the three parts are
+    ordinary radio buttons for taps, keyboards and readers. */
 function meterHTML(n: Intensity): string {
   const first = S.draft.items[0];
-  return `<div class="r-meter" style="--lvl:${(n - 1) / 2};${first ? cvars(first.key, first.color) : ''}">
-      <span class="r-track" aria-hidden="true"><span class="r-fill"></span><span class="r-thumb"><i></i></span></span>
-      <div class="r-stops" role="radiogroup" aria-label="پررنگی">${([1, 2, 3] as Intensity[])
+  return `<div class="r-meter" style="--f:${n / 3};${first ? cvars(first.key, first.color) : ''}">
+      <div class="r-track" role="radiogroup" aria-label="پررنگی"><span class="r-fill" aria-hidden="true"></span>${(
+        [1, 2, 3] as Intensity[]
+      )
         .map(
           (k) =>
-            `<button role="radio" data-act="rIntensity" data-n="${k}" aria-checked="${n === k}" aria-pressed="${n === k}">${INTENSITY_LABEL[k]}</button>`,
+            `<button role="radio" data-nopress data-act="rIntensity" data-n="${k}" aria-checked="${n === k}" aria-pressed="${n === k}">${INTENSITY_LABEL[k]}</button>`,
         )
         .join('')}</div>
       <p class="r-say" aria-live="polite">${LEVEL_SAY[n]}</p>
@@ -82,7 +84,7 @@ function meterHTML(n: Intensity): string {
 }
 
 function saveHere(): string {
-  return `<button class="quiet" data-act="save">${S.editing ? 'ذخیره همین‌جا' : 'ثبت همین‌جا'}</button>`;
+  return `<button class="quiet" data-act="save">${S.editing ? 'ذخیره کن' : 'تا همین‌جا کافیه'}</button>`;
 }
 
 function stepBody(step: Step): string {
@@ -93,7 +95,7 @@ function stepBody(step: Step): string {
       ${d.context ? `<p class="r-ctx">${esc(d.context.name)}: ${esc(d.context.value)} · از جواب‌های خودت</p>` : ''}
       <h1 class="r-q" tabindex="-1" data-autofocus>چقدر پررنگ بود؟</h1>
       ${meterHTML(n)}
-      <p class="r-hint">روی خط بکش، یا شکل رو نگه دار.</p>
+      <p class="r-hint">بکش، یا خود سنگ رو نگه دار.</p>
       <div class="acts r-acts">${saveHere()}<button class="primary" data-act="rNext">بعدی</button></div>`;
   }
   if (step === 'where')

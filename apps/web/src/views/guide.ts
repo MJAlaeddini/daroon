@@ -51,7 +51,7 @@ export function guideBody() {
           : ''
       }
       <div class="alt"><button class="link" data-act="noneFit">هیچ‌کدوم نیست</button>${!S.customOpen && n < 3 ? '<button class="link" data-act="openCustom">با کلمه‌ی خودم بگم</button>' : ''}<button class="link" data-act="toExplore">همه‌ی کلمه‌ها</button></div>
-      <div class="acts"><button class="quiet" data-act="exitFlow">بدون ثبت بیرون برو</button><button class="primary" data-act="toReflect" ${n || body ? '' : 'disabled'}>${!n && body ? 'همین حس جسمی رو ثبت کن' : 'ادامه'}</button></div>`;
+      <div class="acts"><button class="quiet" data-act="exitFlow">ثبت نکن</button><button class="primary" data-act="toReflect" ${n || body ? '' : 'disabled'}>${!n && body ? 'همین حس جسمی رو ثبت کن' : 'ادامه'}</button></div>`;
   }
   return `<h1 class="q" tabindex="-1" data-autofocus>اشکالی نداره که هنوز اسمی نداره.</h1>
     <p class="q-sub">یه حال بی‌نام هم ارزش ثبت شدن داره. هر وقت خواستی، می‌شه دوباره سراغش اومد.</p>
