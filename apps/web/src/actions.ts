@@ -14,7 +14,7 @@ import {
   togglePassword,
 } from './features/account';
 import { draftFromEntry, exitFlow, itemFor, saveDraft, startGuide, swapGuide, toReflect } from './features/draft';
-import { closeStory, openStoryView, weekStory } from './features/stories';
+import { closeStory, keepStory, turnStory, weekStory } from './features/stories';
 import { isDark, reduced } from './sculpture/engine';
 import { angleToward, engine, pickAnchor, flyToAnchor } from './stage/stage';
 import { S, isWide, newDraft, syncEngine } from './state/app';
@@ -720,26 +720,27 @@ export const ACT = {
     deleteAccount();
   },
   weekStory(el) {
-    weekStory(el.dataset.w);
-  },
-  openStory(el) {
-    const st = DB.stories.find((x) => x.id === el.dataset.id);
-    if (st) openStoryView(st, 0);
+    void weekStory(el.dataset.w);
   },
   storyNext() {
-    const s0 = S.story;
-    if (s0 && s0.st) openStoryView(s0.st, s0.i + 1, s0.el);
+    turnStory(1);
   },
   storyPrev() {
-    const s0 = S.story;
-    if (s0 && s0.st) openStoryView(s0.st, s0.i - 1, s0.el);
+    turnStory(-1);
+  },
+  storyKeep() {
+    keepStory();
+  },
+  storyShelf() {
+    S.pat.shelf = 12;
+    renderView({ quiet: true });
   },
   storyClose() {
     closeStory();
   },
   storyRegen() {
     const s0 = S.story;
-    if (s0 && s0.st) weekStory(s0.st.week, true);
+    if (s0 && s0.st) void weekStory(s0.st.week, true);
   },
   toastAct() {
     const f = toast.fn;

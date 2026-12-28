@@ -556,11 +556,11 @@ export async function signedIn(account, askName = false) {
 }
 export async function pullStories() {
   try {
-    const { stories } = await api.stories();
+    const { stories, writer } = await api.stories();
+    DB.storyWriter = writer;
     for (const st of stories) {
       const old = DB.stories.find((x) => x.week === st.week);
-      if (!old || old.createdAt < st.createdAt)
-        DB.stories = DB.stories.filter((x) => x.week !== st.week).concat({ ...st, seen: old ? old.seen : false });
+      if (!old || old.createdAt < st.createdAt) DB.stories = DB.stories.filter((x) => x.week !== st.week).concat(st);
     }
     persist({ quiet: true });
   } catch (e) {}
@@ -591,6 +591,7 @@ export async function deleteAccount() {
   resetSync();
   DB.entries = DB.entries.filter((e) => e.demo);
   DB.stories = [];
+  DB.weeks = {};
   persist({ quiet: true });
   reindex();
   refreshAvatar();

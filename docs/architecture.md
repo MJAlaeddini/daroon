@@ -33,6 +33,7 @@ The interface layer is typed loosely for now (`strict: false`) because it came s
 - A word chosen in the picker sends a drop of light to the stone (`features/breath.ts`), and the feeling spreads from where it lands (`StoneMotion.set(feelings, entry)`, drawn by `waveAt` in `stone/glsl.ts`). The wave only changes how a mix arrives; what a mix looks like is decided in `stone/resolve.ts`.
 - The stone keeps to its own space: `drawStage` centres it by its shape in the anchor's box and shrinks it when the shape would reach past 92% of it. Leave the air around it in the layout; an anchor never needs a negative margin.
 - Pages and steps of a check-in lean one way going forward and the other way coming back (`--dir`, set in `renderView` and `goStep`), while the stone flies between its two sizes (`flyToAnchor`).
+- The week's story (`features/stories.ts`) is told on the device by `tellWeek` in `packages/shared/src/story.ts`: how the week began, a setting a feeling always came with, a line from a note, the day it changed, what followed, one question. It is worked out each time it opens, never stored; quotes are read from the entry itself. Where the server has a writer, signed-in people get the written one (`DB.stories`). `DB.weeks` keeps whether a story was read and the line written at its end, only on the device.
 - Labels and hints are Persian, on the right. A field that holds Latin (username, password, email, code) is a left-to-right box (`latin: true` in `features/account.ts`).
 
 ### Sync

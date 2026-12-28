@@ -2912,22 +2912,9 @@ button.hw[aria-expanded='true'] {
 .storybtn:hover {
   background: color-mix(in oklab, var(--ink) 10%, transparent);
 }
-/* the week's colours as a small lit orb, not an empty ring */
-.ring {
+.storybtn .tr {
   width: 30px;
   height: 30px;
-  border-radius: 50%;
-  background: var(--rg);
-  position: relative;
-  flex: none;
-  box-shadow: 0 2px 8px -2px rgba(40, 20, 60, 0.35);
-}
-.ring::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0) 58%);
 }
 /* phone week view: day nav, the week strip, then the chosen day */
 .wk2 {
@@ -3922,55 +3909,37 @@ button.hw[aria-expanded='true'] {
 .card .pairs li:last-child {
   border-bottom: 0;
 }
-.srow {
-  display: flex;
+/* the shelf: weeks as their stones */
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  overflow-x: auto;
-  padding: 4px 4px 8px;
-  scrollbar-width: none;
 }
-.srow::-webkit-scrollbar {
-  display: none;
-}
-.sring {
+.book {
   display: grid;
   justify-items: center;
-  gap: 8px;
-  flex: none;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px 12px;
+  border-radius: var(--r-m);
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1px var(--glass-line);
+  text-align: center;
   font-size: var(--t-1);
-  color: var(--ink-2);
-  min-width: 72px;
+  color: var(--ink-3);
 }
-.ring.big {
-  width: 66px;
-  height: 66px;
-  display: grid;
-  place-items: center;
+.book .st-art {
+  width: 104px;
+  height: 104px;
+  margin-bottom: 8px;
 }
-.ring.big::after {
-  inset: 3px;
-  background: var(--bg);
-}
-.ring.big b {
-  position: relative;
-  z-index: 1;
-  font-size: var(--t-5);
-  font-weight: 400;
-  color: var(--ink-2);
-}
-.ring.big i {
-  position: absolute;
-  z-index: 1;
-  top: 2px;
-  inset-inline-start: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--bg);
-}
-.sring:active .ring {
-  transform: scale(0.95);
+.book b {
+  font-size: var(--t-3);
+  font-weight: 650;
+  line-height: 1.7;
+  color: var(--ink);
+  text-wrap: balance;
 }
 .p-head .anchor-pat {
   width: 96px;
@@ -4104,96 +4073,89 @@ body[data-view='login'] .topbar {
   }
 }
 
-/* stories */
+/* the week's story (features/stories.ts): the app's own ground, lit by the page's feeling */
 .story {
   position: fixed;
   inset: 0;
   z-index: 90;
   display: flex;
   justify-content: center;
-  background: #0d0a12;
-  animation: fade 0.35s both;
+  background: var(--bg);
+  animation: fade 0.3s var(--ease) both;
 }
 .story.out {
-  animation: fade 0.3s reverse both;
+  animation: fade 0.2s var(--ease-in) reverse both;
+  pointer-events: none;
 }
 .st-frame {
   position: relative;
   width: 100%;
   max-width: 520px;
-  height: 100%;
+  height: calc(100% - var(--kb, 0px));
   overflow: hidden;
-  background: var(--sbg);
-  color: var(--sfg);
-  transition: background 0.6s;
-}
-.st-bars {
-  position: absolute;
-  top: calc(14px + env(safe-area-inset-top, 0px));
-  left: max(20px, env(safe-area-inset-left, 0px));
-  right: max(20px, env(safe-area-inset-right, 0px));
-  display: flex;
-  gap: 4px;
-  z-index: 4;
-}
-.st-bars i {
-  position: relative;
-  flex: 1;
-  height: 3px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--sfg) 26%, transparent);
-}
-.st-bars i b {
-  position: absolute;
-  inset: 0;
-  background: var(--sfg);
-  transform: scaleX(0);
-  transform-origin: right;
-}
-.st-bars i.past b {
-  transform: scaleX(1);
-}
-.st-bars i.cur b {
-  animation: stfill 6s linear forwards;
-}
-.paused .st-bars i.cur b {
-  animation-play-state: paused;
-}
-@keyframes stfill {
-  to {
-    transform: scaleX(1);
-  }
-}
-.st-top {
-  position: absolute;
-  top: calc(26px + env(safe-area-inset-top, 0px));
-  left: max(12px, env(safe-area-inset-left, 0px));
-  right: max(20px, env(safe-area-inset-right, 0px));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  z-index: 4;
-  font-size: var(--t-1);
-  font-weight: 650;
-  opacity: 0.85;
+  background: var(--bg);
+  color: var(--ink);
 }
 .st-x {
+  position: absolute;
+  z-index: 4;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
   width: 44px;
   height: 44px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: var(--sfg);
+  color: var(--ink-2);
 }
-.st-x:focus-visible,
-.st-done:focus-visible,
-.st-again:focus-visible {
-  outline-color: var(--sfg);
+/* the seven days are the progress line */
+.st-rail {
+  position: absolute;
+  z-index: 3;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  inset-inline: 24px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  transition: opacity 0.3s var(--ease);
+  pointer-events: none;
+}
+.st-rail.off {
+  opacity: 0;
+}
+.st-rail span {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: var(--t-1);
+  color: var(--ink-2);
+  opacity: 0.32;
+  transition: opacity 0.4s var(--ease);
+}
+.st-rail .was {
+  opacity: 0.7;
+}
+.st-rail .on {
+  opacity: 1;
+  color: var(--ink);
+  font-weight: 650;
+}
+.st-rail .tr {
+  width: 36px;
+  height: 36px;
+}
+.st-rail i,
+.st-day i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+.st-rail i {
+  margin-block: 16px;
 }
 .st-tap {
   position: absolute;
-  top: 70px;
+  top: 64px;
   bottom: 0;
   width: 50%;
   z-index: 2;
@@ -4205,180 +4167,263 @@ body[data-view='login'] .topbar {
   right: 0;
 }
 .st-tap:focus-visible {
-  outline: none;
-  background: color-mix(in srgb, var(--sfg) 8%, transparent);
+  outline-offset: -8px;
+  border-radius: var(--r-l);
+}
+.st-body {
+  height: 100%;
 }
 .st-page {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: calc(76px + env(safe-area-inset-top, 0px)) max(32px, calc(env(safe-area-inset-right, 0px) + 20px))
-    calc(40px + env(safe-area-inset-bottom, 0px)) max(32px, calc(env(safe-area-inset-left, 0px) + 20px));
-  animation: fade 0.5s both;
+  height: 100%;
+  background: radial-gradient(
+    70% 40% at 50% 38%,
+    color-mix(in oklab, var(--wc, var(--accent)) 14%, transparent),
+    transparent
+  );
+  animation: fade 0.5s var(--ease) both;
 }
-/* the sculpture has its own room above the words and gives up height to them, so text never sits on it */
-.st-art-box {
-  flex: 1 1 auto;
-  min-height: 120px;
+.st-in {
+  height: 100%;
   display: grid;
-  place-items: center;
+  grid-template-rows: minmax(0, 1fr) minmax(36%, auto);
+  gap: 24px;
+  padding: calc(136px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.st-page.out {
+  animation: stepOut 0.17s var(--ease-in) both;
+}
+.st-art-box {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.st-art {
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.st-art-box .st-art {
+  width: auto;
+  height: 100%;
+  max-width: 92%;
+  max-height: 340px;
+  min-width: 0;
+  animation: artIn2 0.7s var(--ease) both;
+}
+/* the day it changed: the new stone in front, the one it left behind it */
+.st-art-box.two .st-art {
+  max-width: 74%;
+}
+.st-art-box.two .was {
+  order: -1;
+  max-width: 28%;
+  margin-inline-end: -12px;
+  opacity: 0.4;
+  animation-name: fade40;
 }
 @keyframes artIn2 {
   from {
     opacity: 0;
-    scale: 0.92;
-    filter: blur(6px);
+    scale: 0.94;
   }
 }
-.st-art {
-  width: min(100%, 300px, 38vh);
-  max-height: 100%;
-  aspect-ratio: 1;
-  object-fit: contain;
-  animation: artIn2 1.4s var(--ease) both;
+@keyframes fade40 {
+  from {
+    opacity: 0;
+  }
 }
-.title .st-art,
-.loading .st-art {
-  width: min(100%, 360px, 48vh);
+.st-page.loading {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(36%, auto);
+  gap: 24px;
+  padding: calc(136px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
 }
-.st-art.breathe {
+.st-art-box .breathe {
   animation: breathe 3.2s ease-in-out infinite;
 }
 @keyframes breathe {
   50% {
-    scale: 1.06;
+    scale: 1.04;
   }
 }
-.st-frame::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.14;
-  mix-blend-mode: overlay;
-  z-index: 1;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
 .st-txt {
-  position: relative;
-  z-index: 3;
-  flex: none;
   display: grid;
+  align-content: start;
   gap: 8px;
-  max-width: 420px;
-  animation: rise 0.8s 0.25s var(--ease) both;
+}
+.st-in .st-txt > * {
+  animation: stepIn 0.42s var(--ease) both;
+}
+.st-in .st-txt > :nth-child(2) {
+  animation-delay: 60ms;
+}
+.st-in .st-txt > :nth-child(n + 3) {
+  animation-delay: 120ms;
+}
+.st-txt [tabindex='-1']:focus {
+  outline: none;
 }
 .st-k {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  justify-self: start;
   margin: 0;
   font-size: var(--t-2);
-  font-weight: 650;
-  color: color-mix(in srgb, var(--sfg) 74%, transparent);
-}
-/* the week's words on the cover, each with its own light */
-.st-words {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 4px 0 0;
-}
-.st-words span {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 12px 8px;
-  border-radius: 999px;
-  font-size: var(--t-2);
-  font-weight: 650;
-  background: color-mix(in srgb, var(--sfg) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sfg) 14%, transparent);
-}
-.st-words i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--wc);
-  box-shadow: 0 0 8px var(--wc);
-}
-.st-k i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--spc);
-  box-shadow: 0 0 10px var(--spc);
+  color: var(--ink-3);
 }
 .st-h {
   margin: 0;
   font-family: var(--f-ed);
   font-weight: 800;
   font-size: var(--t-7);
-  line-height: 1.35;
+  line-height: 1.45;
   text-wrap: balance;
 }
-/* the page's words: an editorial face, generous leading, sentences arriving one after another */
+.st-say,
+.st-ask {
+  margin: 0;
+  font-weight: 800;
+  font-size: var(--t-6);
+  line-height: 1.7;
+  text-wrap: balance;
+}
 .st-text {
   margin: 0;
-  font-family: var(--f-ed);
-  font-weight: 400;
   font-size: var(--t-5);
-  line-height: 1.95;
-  color: color-mix(in srgb, var(--sfg) 94%, transparent);
+  line-height: 2;
   text-wrap: pretty;
 }
-.st-text em {
-  font-style: normal;
-  font-weight: 650;
-  color: var(--spc);
-}
-.st-line {
-  display: inline;
-  animation: lineIn 0.9s var(--ease) both;
-  animation-delay: calc(0.35s + var(--l, 0) * 0.55s);
-}
-@keyframes lineIn {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-  }
+.st-txt .fw {
+  color: var(--wc);
+  font-weight: 800;
 }
 .st-note {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: var(--t-1);
-  color: color-mix(in srgb, var(--sfg) 55%, transparent);
+  color: var(--ink-3);
+}
+/* the road of the week, on the cover */
+.cover .st-in {
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-top: calc(56px + env(safe-area-inset-top, 0px));
+}
+.st-road {
+  position: relative;
+  min-height: 0;
+  width: min(100%, 52dvh);
+  max-height: 500px;
+  justify-self: center;
+}
+.st-road svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: fade 0.9s var(--ease) both;
+}
+.st-road path {
+  stroke: color-mix(in oklab, var(--accent) 55%, transparent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.st-day {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  animation: artIn2 0.5s var(--ease) both;
+  animation-delay: calc(120ms + var(--i) * 55ms);
+}
+.st-day .tr {
+  width: 100%;
+  height: 100%;
+}
+/* the end: the week's stone, one question, one line. The page lies over the turning zones and lets touches through,
+   except on its own field and buttons */
+.st-page.end {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+}
+.st-end :is(input, button) {
+  pointer-events: auto;
 }
 .st-end {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  justify-items: center;
+  text-align: center;
+}
+.end .st-in {
+  padding-top: calc(48px + env(safe-area-inset-top, 0px));
+  gap: 16px;
+}
+.st-line {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 8px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+  font-size: var(--t-3);
+  color: var(--ink);
+}
+.st-line::placeholder {
+  color: var(--ink-3);
+}
+.st-end .primary {
+  width: 100%;
   margin-top: 16px;
 }
-.st-done {
-  min-height: 50px;
-  padding: 0 24px;
-  border-radius: 999px;
-  background: var(--sfg);
-  color: var(--sbgc);
-  font-weight: 650;
+/* while the line is written the keyboard takes the stone's room */
+:root.kb-up .end .st-in {
+  grid-template-rows: 0 auto;
+  padding-top: calc(56px + env(safe-area-inset-top, 0px));
 }
-.st-again {
-  min-height: 50px;
-  padding: 0 24px;
+:root.kb-up .end .st-art-box {
+  visibility: hidden;
+}
+:root.kb-up .end :is(.st-k, .st-note) {
+  display: none;
+}
+/* the story waiting on the home page */
+.wk-story {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 8px;
+  text-align: start;
+}
+.wk-story span {
+  display: grid;
+  min-width: 0;
+}
+.wk-story small {
+  font-size: var(--t-1);
+  color: var(--ink-3);
+}
+.wk-story b {
+  font-size: var(--t-4);
+  font-weight: 800;
+  line-height: 1.6;
+}
+.wk-story i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding: 0 16px;
   border-radius: 999px;
-  color: var(--sfg);
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  font-style: normal;
+  font-size: var(--t-2);
   font-weight: 650;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sfg) 40%, transparent);
 }
 @media (min-width: 700px) {
   .story {
     align-items: center;
-    background: rgba(10, 8, 14, 0.72);
-  }
-  .story {
+    background: var(--scrim);
     backdrop-filter: blur(18px);
   }
   .st-frame {
@@ -4387,21 +4432,23 @@ body[data-view='login'] .topbar {
     aspect-ratio: 10 / 17;
     max-width: min(500px, 100%);
     border-radius: var(--r-l);
-    box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.7);
+    box-shadow: var(--shadow);
   }
-  .st-page {
-    padding-inline: 48px;
-    padding-bottom: 48px;
+  .st-in {
+    padding-inline: 32px;
   }
-  .st-bars {
-    top: 22px;
-    left: 30px;
-    right: 30px;
+}
+@media (min-width: 1000px) {
+  .shelf {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
   }
-  .st-top {
-    top: 34px;
-    left: 18px;
-    right: 30px;
+  .book {
+    padding-inline: 4px;
+  }
+  .book .st-art {
+    width: 88px;
+    height: 88px;
   }
 }
 

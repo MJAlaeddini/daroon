@@ -23,7 +23,7 @@ import { NEUTRAL_PAL, palFor } from '../domain/lexicon';
 import { aggregate, daySpec, entrySpec } from '../domain/specs';
 import { traceImg } from '../sculpture/traces';
 import { S, isWide } from '../state/app';
-import { DB, dayList } from '../state/store';
+import { dayList } from '../state/store';
 import { IC } from '../ui/icons';
 
 /* archive */
@@ -184,10 +184,9 @@ export function weekHTML() {
       return `${c} ${((i / 6) * 100).toFixed(1)}%`;
     })
     .join(',');
-  const story = DB.stories.find((x) => x.week === s0);
   const summary = `<div class="wsum"><div class="wflow" style="background:linear-gradient(to left,${flow})" aria-hidden="true"></div>
       <p class="wsum-t">${all.length ? `${fa(withT)} روز از هفت روز این هفته ردپا داره${top.length ? `؛ بیشتر از همه ${top.map(([k]) => `«${esc(labelOf(k))}»`).join('، ')}` : ''}.` : s0 > tk ? 'این هفته هنوز نیومده.' : 'این هفته ردپایی نداره.'}</p>
-      ${all.length >= 2 ? `<button class="storybtn" data-act="weekStory" data-w="${s0}"><span class="ring" style="--rg:${ringGrad(days)}"></span>${story ? 'داستان این هفته' : 'ساختن داستان این هفته'}</button>` : ''}</div>`;
+      ${all.length >= 2 ? `<button class="storybtn" data-act="weekStory" data-w="${s0}">${traceImg(aggregate(all, 'w' + s0))}داستان این هفته</button>` : ''}</div>`;
   const strip = `<div class="wribbon" id="calGrid" role="group" aria-label="روزهای هفته">${ribbon}</div>`;
   if (isWide()) return strip + summary;
   return `<div class="wk2">${strip}${dayHeroHTML(A.sel)}<div class="wk2-list">${dayEntriesHTML(A.sel)}</div>${summary}</div>`;
@@ -219,16 +218,6 @@ export function dayHeroHTML(k: string) {
     <div class="wk2-stage"><div class="anchor-day" data-anchor data-scale=".5"></div></div>
     <h2 class="wk2-title" aria-live="polite"><span>${WD[wdIndex(k)]}، ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}</span>${rel ? `<span class="rel">${rel}</span>` : ''}</h2>
     <p class="wk2-meta">${meta}</p></section>`;
-}
-export function ringGrad(days) {
-  const cs = days
-    .map((k) => {
-      const sp = daySpec(k);
-      return sp.items[0] ? palFor(sp.items[0].key, sp.items[0].color)[1] : null;
-    })
-    .filter(Boolean);
-  if (!cs.length) return 'var(--line-2)';
-  return `conic-gradient(${cs.concat(cs[0]).join(',')})`;
 }
 export function ctxLine(c) {
   return c ? `<p class="ent-ctx"><span>${c.name}:</span> ${esc(c.value)}</p>` : '';
