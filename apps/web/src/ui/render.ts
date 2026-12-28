@@ -53,6 +53,7 @@ export function renderView({ quiet = false, slide = 0 } = {}) {
       setTimeout(() => old.remove(), 280);
     }
   }
+  const oldTop = old && !slide && !quiet ? old.getBoundingClientRect().top : null;
   host.appendChild(el);
   /* choreography: the old page leaves, the sculpture travels, and only then does the new page's content arrive */
   if (!quiet && !slide) {
@@ -84,6 +85,8 @@ export function renderView({ quiet = false, slide = 0 } = {}) {
   if (!quiet) {
     window.scrollTo(0, 0);
     if (Date.now() - (toast.at || 0) > 700) $('#toast').innerHTML = '';
+    // the page that leaves does it from where it was: the top bar coming in or the scroll going back never moves it
+    if (oldTop !== null && old!.isConnected) old!.style.top = `${oldTop - old!.getBoundingClientRect().top}px`;
   }
   holdTraces(quiet ? 60 : 420);
   updateNav();

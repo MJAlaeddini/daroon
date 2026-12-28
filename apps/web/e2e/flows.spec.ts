@@ -672,7 +672,12 @@ test('no stone reaches out of its own space, whatever its shape', async ({ page 
       const d = (window as any).__daroon,
         c = document.querySelector<HTMLCanvasElement>('#sculpt')!;
       d.engine.setSpec({ items: [{ key: k }] });
-      await new Promise((r) => setTimeout(r, 900));
+      // the shape is measured once it has fully become this feeling
+      const t0 = performance.now();
+      await new Promise((r) => setTimeout(r, 200));
+      while (d.engine.motion.morphing && performance.now() - t0 < 6000) await new Promise((r) => setTimeout(r, 60));
+      if (d.engine.motion.morphing) return 999;
+      await new Promise((r) => setTimeout(r, 200));
       // the picture is read right after it is drawn: how far its solid part reaches, as a share of the anchor's box
       const t = document.createElement('canvas');
       t.width = t.height = 120;
@@ -737,4 +742,28 @@ test('a word of one’s own: the field folds back if left empty', async ({ page 
   await page.fill('#customInput', 'بی‌قرار');
   await page.click('.custom .addbtn');
   await expect(page.locator('#tray .word')).toHaveText('بی‌قرار');
+});
+
+test('the welcome page leaves from where it is: the stone starts its flight without a hop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  const hop = await page.evaluate(
+    () =>
+      new Promise<number>((res) => {
+        const st = (window as any).__daroon.Stage,
+          mid = () => st.rect.y + st.rect.h / 2,
+          from = mid(),
+          t0 = performance.now();
+        let most = 0;
+        document.querySelector<HTMLElement>('[data-act=loginSkip]')!.click();
+        const f = () => {
+          // the first tenth of a second: the flight has hardly begun
+          if (performance.now() - t0 > 100) return res(most);
+          most = Math.max(most, Math.abs(mid() - from));
+          requestAnimationFrame(f);
+        };
+        requestAnimationFrame(f);
+      }),
+  );
+  expect(hop).toBeLessThan(12);
 });
