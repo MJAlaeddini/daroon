@@ -13,6 +13,8 @@ import { VIEWS } from '../views/index';
 /* ═════════════════════════ rendering & navigation ═════════════════════════ */
 export const TAB = { today: 0, explore: 0, guide: 0, login: 0, reflect: 0, archive: 1, patterns: 2 };
 export const PAGER_EASE = 'cubic-bezier(.32,.72,0,1)';
+/* how deep a page is in a check-in: going deeper, pages lean one way as they change; coming back, the other */
+const DEPTH = { login: 0, today: 0, explore: 1, guide: 1, reflect: 2 };
 export function renderView({ quiet = false, slide = 0 } = {}) {
   const host = $('#views'),
     old = host.querySelector('.view:not(.leaving)'),
@@ -20,7 +22,14 @@ export function renderView({ quiet = false, slide = 0 } = {}) {
   slide = reduced() ? 0 : slide;
   const el = document.createElement('section');
   el.className = 'view v-' + S.view + (quiet || slide ? '' : ' enter');
+  el.dataset.v = S.view;
   el.innerHTML = VIEWS[S.view]();
+  const lean = old && !quiet && !slide ? Math.sign((DEPTH[S.view] ?? 0) - (DEPTH[old.dataset.v ?? ''] ?? 0)) : 0;
+  if (lean)
+    for (const v of [el, old]) {
+      v.style.setProperty('--dir', String(lean));
+      v.classList.add('lean');
+    }
   if (old) {
     if (quiet || reduced()) old.remove();
     else if (slide) {
@@ -28,11 +37,11 @@ export function renderView({ quiet = false, slide = 0 } = {}) {
       old.setAttribute('aria-hidden', 'true');
       old.style.top = -y0 + 'px';
       // a swipe may have left the page leaning with the finger; it leaves from there
-      const lean = old.style.transform || 'translateX(0)';
+      const at = old.style.transform || 'translateX(0)';
       old.style.transition = '';
       old.animate(
         [
-          { transform: lean, opacity: 1 },
+          { transform: at, opacity: 1 },
           { transform: `translateX(${-slide * 28}%)`, opacity: 0.15, offset: 0.3 },
           { transform: `translateX(${-slide * 100}%)`, opacity: 0 },
         ],

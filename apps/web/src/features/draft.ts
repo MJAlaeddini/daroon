@@ -2,7 +2,7 @@ import { keyOf, pad } from '@daroon/shared';
 import { $, uid } from '../core/util';
 import { lex } from '../domain/lexicon';
 import { reduced } from '../sculpture/engine';
-import { Stage, engine, snapshot } from '../stage/stage';
+import { engine, snapshot, drawnRect } from '../stage/stage';
 import { S, isWide, newDraft, syncEngine } from '../state/app';
 import { DB, persist, reindex } from '../state/store';
 import { showDone } from '../ui/done';
@@ -142,7 +142,7 @@ export async function saveDraft() {
   persist();
   reindex();
   const shot = snapshot(),
-    from = Stage.rect ? { ...Stage.rect } : null;
+    from = drawnRect();
   S.draft = newDraft();
   S.guide = null;
   S.prev = [];

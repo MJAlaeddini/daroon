@@ -16,7 +16,7 @@ import {
 import { draftFromEntry, exitFlow, itemFor, saveDraft, startGuide, swapGuide, toReflect } from './features/draft';
 import { closeStory, openStoryView, weekStory } from './features/stories';
 import { isDark, reduced } from './sculpture/engine';
-import { angleToward, engine, pickAnchor } from './stage/stage';
+import { angleToward, engine, pickAnchor, flyToAnchor } from './stage/stage';
 import { S, isWide, newDraft, syncEngine } from './state/app';
 import { DB, persist, reindex } from './state/store';
 import { installNow, openInstall } from './features/install';
@@ -43,20 +43,30 @@ import { monthsPage, shownPatterns } from './views/patterns';
 import { LEVEL_SAY, STEPS, reflectBody, reflectProgress, vReflect } from './views/reflect';
 import { haptic } from './ui/haptics';
 
-/** Move to a step of the check-in: only its body is swapped, so the header and the stone stay where they are. */
+/** Move to a step of the check-in. The question leaves to the side it came from, then the stone flies to its next size as
+    the new question arrives from the other side; going back mirrors both. The buttons keep their place throughout. */
 export function goStep(n: number) {
-  const d = S.draft;
+  const d = S.draft,
+    was = d.step;
   d.note = $('#noteInput')?.value ?? d.note;
   d.step = Math.max(0, Math.min(STEPS.length - 1, n));
   S.discardArm = false;
   const body = $('#rbody'),
     grid = $('.r-grid');
   if (!body || !grid) return renderView({ quiet: true });
-  grid.setAttribute('data-step', STEPS[d.step]);
+  if (d.step === was || reduced()) return showStep(body, grid);
+  body.style.setProperty('--dir', d.step > was ? '1' : '-1');
   body.classList.remove('swap');
-  void body.offsetWidth;
+  body.classList.add('out');
+  setTimeout(() => body.isConnected && showStep(body, grid), 170);
+}
+function showStep(body: HTMLElement, grid: HTMLElement) {
+  const d = S.draft;
+  grid.setAttribute('data-step', STEPS[d.step]);
   body.innerHTML = reflectBody();
+  body.classList.remove('out');
   body.classList.add('swap');
+  flyToAnchor(560);
   const prog = $('.r-prog');
   if (prog) prog.outerHTML = reflectProgress();
   const backBtn = $('[data-act="rBack"]');
@@ -79,8 +89,19 @@ export function setIntensity(n: number) {
   });
   const meter = $('.r-meter'),
     say = $('.r-say');
-  if (meter) meter.style.setProperty('--lvl', String((n - 1) / 2));
-  if (say) say.textContent = LEVEL_SAY[n as 1 | 2 | 3];
+  // while a finger holds the fill it stays under the finger (events.ts)
+  if (meter && !meter.classList.contains('drag')) meter.style.setProperty('--f', String(n / 3));
+  if (say) {
+    say.textContent = LEVEL_SAY[n as 1 | 2 | 3];
+    if (!reduced())
+      say.animate(
+        [
+          { opacity: 0, translate: '0 4px' },
+          { opacity: 1, translate: '0 0' },
+        ],
+        { duration: 240, easing: 'cubic-bezier(.32,.72,0,1)' },
+      );
+  }
   haptic(6 + 4 * n);
   syncEngine();
   engine.pulse(0.25 * n);

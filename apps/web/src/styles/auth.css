@@ -59,8 +59,8 @@
   line-height: 1.8;
   color: var(--ink-2);
 }
-/* Persian first: every field and its hint reads from the right. What is typed into a Latin field (username,
-   password) runs left to right so a dot or an underscore keeps its place, but stays against the right edge. */
+/* Labels and hints are Persian and sit on the right. A field that holds Latin (username, password, email, code) is a
+   left-to-right box, like every sign-in page: its example and what is typed start at the left. */
 .authform .inp {
   min-height: 56px;
   border-radius: var(--r-m);
@@ -74,8 +74,9 @@
   font-weight: 400;
   color: var(--ink-3);
 }
-.authform .inp.latin:not(:placeholder-shown) {
+.authform .inp.latin {
   direction: ltr;
+  text-align: left;
 }
 .authform .inp[aria-invalid='true'] {
   border-color: var(--danger);
@@ -110,8 +111,9 @@
   font-weight: 650;
   animation: rise 0.3s var(--ease) both;
 }
-/* the password field: the eye sits at the field's end, which is its left in a right-to-left line */
+/* the password field: left to right, with the eye at its end, on the right */
 .pw {
+  direction: ltr;
   display: flex;
   align-items: center;
   min-height: 56px;
@@ -135,7 +137,7 @@
   min-height: 54px;
   border: 0;
   background: none;
-  padding-left: 4px;
+  padding-right: 4px;
 }
 .authform .pw .inp:focus {
   box-shadow: none;
@@ -144,7 +146,7 @@
   flex: none;
   width: 44px;
   height: 44px;
-  margin-left: 8px;
+  margin-right: 8px;
   display: grid;
   place-items: center;
   border-radius: var(--r-m);

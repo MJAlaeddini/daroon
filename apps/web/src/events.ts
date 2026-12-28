@@ -115,6 +115,17 @@ document.addEventListener('submit', (e: any) => {
     }
   }
 });
+/* the field for a word of one's own, left empty, goes back to being a line of text */
+document.addEventListener('focusout', (e: any) => {
+  if (e.target.id !== 'customInput' || e.target.value.trim()) return;
+  const form = e.target.closest('form');
+  setTimeout(() => {
+    if (!form.isConnected || form.contains(document.activeElement) || !S.customOpen || !document.hasFocus()) return;
+    S.customOpen = false;
+    if (S.view === 'explore') refreshExplore({ stone: false });
+    else if (S.view === 'guide') swapGuide();
+  }, 120);
+});
 document.addEventListener('input', (e: any) => {
   if (e.target.id === 'noteInput') {
     S.draft.note = e.target.value;
@@ -209,28 +220,31 @@ document.addEventListener(
   true,
 );
 
-/* the strength meter follows a finger or the mouse along its track: the nearest stop is chosen as it moves (the
-   track runs right to left, like the text), so it can be felt through, not only tapped */
-let meterDrag: number | null = null;
-const meterPick = (e: PointerEvent) => {
-  const tr = document.querySelector('.r-meter .r-track') as HTMLElement | null;
-  if (!tr) return;
-  const r = tr.getBoundingClientRect();
-  const f = Math.max(0, Math.min(1, (r.right - e.clientX) / r.width));
-  setIntensity(1 + Math.round(f * 2));
-};
+/* the strength bar (it fills from the right, like the text): pulled, its fill stays under the finger and the stone
+   answers at each part it enters; let go, it settles on the part it is in. A plain tap is a click on that part. */
+let pull: { id: number; x: number; meter: HTMLElement } | null = null;
 document.addEventListener('pointerdown', (e: PointerEvent) => {
-  const m = (e.target as HTMLElement).closest?.('.r-meter .r-track, .r-meter .r-stops');
-  if (!m || !e.isPrimary) return;
-  meterDrag = e.pointerId;
-  if ((e.target as HTMLElement).closest('.r-track')) meterPick(e);
+  const tr = (e.target as HTMLElement).closest?.('.r-track');
+  if (tr && e.isPrimary) pull = { id: e.pointerId, x: e.clientX, meter: tr.closest('.r-meter') as HTMLElement };
 });
 document.addEventListener('pointermove', (e: PointerEvent) => {
-  if (meterDrag === e.pointerId && e.buttons) meterPick(e);
+  if (!pull || pull.id !== e.pointerId || !e.buttons) return;
+  const { meter } = pull;
+  if (!meter.classList.contains('drag')) {
+    if (Math.abs(e.clientX - pull.x) < 5) return;
+    meter.classList.add('drag');
+  }
+  const r = meter.querySelector('.r-track')!.getBoundingClientRect(),
+    f = Math.max(0.1, Math.min(1, (r.right - e.clientX) / r.width));
+  meter.style.setProperty('--f', f.toFixed(4));
+  setIntensity(Math.ceil(f * 3));
 });
 for (const ev of ['pointerup', 'pointercancel'] as const)
   document.addEventListener(ev, (e: PointerEvent) => {
-    if (meterDrag === e.pointerId) meterDrag = null;
+    if (!pull || pull.id !== e.pointerId) return;
+    pull.meter.classList.remove('drag');
+    pull.meter.style.setProperty('--f', String(S.draft.intensity / 3));
+    pull = null;
   });
 
 /* «how strong was it?»: holding the stone raises it through a little, medium, a lot (a small tick at each), and

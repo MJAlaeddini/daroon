@@ -99,7 +99,7 @@ export function trayHTML() {
 export function customHTML() {
   return S.customOpen
     ? `<form class="custom" data-form="custom"><label class="vh" for="customInput">کلمه‌ی خودت</label>
-      <input class="inp" id="customInput" maxlength="28" autocomplete="off" placeholder="کلمه‌ی خودت…"><button class="addbtn" type="submit">افزودن</button></form>`
+      <input class="inp" id="customInput" maxlength="28" autocomplete="off" enterkeyhint="done" placeholder="حالت رو با یه کلمه بنویس"><button class="addbtn" type="submit">اضافه کن</button></form>`
     : `<button class="link" data-act="openCustom">با کلمه‌ی خودم بگم</button>`;
 }
 export function xbarHTML() {
@@ -108,6 +108,6 @@ export function xbarHTML() {
     dots = S.draft.items.map((it: Item) => `<i style="${wordVars(it.key)}"></i>`).join('');
   const side = S.editing
     ? '<button class="x-help" data-act="back">انصراف</button>'
-    : `<button class="x-help" data-act="toGuide">${IC.apB}نمی‌دونم؛ کمکم کن</button>`;
+    : `<button class="x-help" data-act="toGuide" aria-label="نمی‌دونم؛ کمکم کن">${IC.apB}کمکم کن</button>`;
   return `${side}<button class="primary" data-act="toReflect" ${n ? '' : 'disabled'}>ادامه${n ? ` <span class="vh">با ${fa(n)} کلمه</span><span class="cdots" aria-hidden="true">${dots}</span>` : ''}</button>`;
 }

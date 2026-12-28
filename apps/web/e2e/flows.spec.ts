@@ -270,22 +270,22 @@ test('the account fields answer while they are typed, and nothing typed is lost'
   await open(page);
   await page.click('.login-acts [data-act=loginPassword]');
   await settle(page, 600);
-  // signing in: two fields, a Persian hint that reads from the right
+  // signing in: two fields that hold Latin, so they read from the left even while empty
   await expect(page.locator('#loginName')).toHaveCount(0);
-  expect(await page.locator('#loginUser').evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
+  expect(await page.locator('#loginUser').evaluate((el) => getComputedStyle(el).direction)).toBe('ltr');
   await page.click('.auth-more [data-act=loginSignup]');
   await settle(page, 300);
   // a Persian keyboard in the username is noticed at once
   await page.locator('#loginUser').pressSequentially('یحیی');
   await expect(page.locator('#loginUserMsg')).toContainText('حروف انگلیسی');
-  // Latin runs left to right, still against the right edge
+  // what is typed starts at the left edge
   await page.fill('#loginUser', '');
   await page.locator('#loginUser').pressSequentially('yahya_n');
-  await expect(page.locator('#loginUserMsg')).toHaveText('');
+  await expect(page.locator('#loginUserMsg')).toHaveText('با حروف انگلیسی');
   const box = await page
     .locator('#loginUser')
     .evaluate((el) => [getComputedStyle(el).direction, getComputedStyle(el).textAlign]);
-  expect(box).toEqual(['ltr', 'right']);
+  expect(box).toEqual(['ltr', 'left']);
   // a short password says how much is missing, under its own field, and the form is not drawn again
   await page.locator('#loginPw').pressSequentially('short');
   await expect(page.locator('#loginPwMsg')).toContainText('۳ تا دیگه');
@@ -610,4 +610,131 @@ test('a story opened by day shows its stone, though its night painting still has
   await expect(art).toHaveCount(1);
   await expect.poll(() => art.getAttribute('src'), { timeout: 15_000 }).toMatch(/^data:image\/png/);
   expect(errors).toEqual([]);
+});
+
+/** The drawn size of the stone on every frame while something happens. */
+const sizes = (page: import('@playwright/test').Page, click: string, ms = 1400) =>
+  page.evaluate(
+    ([sel, ms]) =>
+      new Promise<number[]>((res) => {
+        const st = (window as any).__daroon.Stage,
+          out: number[] = [st.rect.w * st.k],
+          t0 = performance.now();
+        document.querySelector<HTMLElement>(sel as string)!.click();
+        const f = () => {
+          out.push(st.rect.w * st.k);
+          if (performance.now() - t0 < +ms) requestAnimationFrame(f);
+          else res(out);
+        };
+        requestAnimationFrame(f);
+      }),
+    [click, ms] as const,
+  );
+
+test('the stone changes size smoothly between the steps, both ways', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 1300);
+  await page.click('[data-act=startA]');
+  await settle(page, 1300);
+  await tap(page, '.word[data-key="غم"]');
+  await settle(page, 1200);
+  for (const [click, step] of [
+    ['#xbar .primary', 'strength'],
+    ['[data-act=rNext]', 'where'],
+    ['[data-act=rBack]', 'strength'],
+    ['[data-act=rBack]', null],
+  ] as const) {
+    const s = await sizes(page, click),
+      whole = Math.abs(s[s.length - 1] - s[0]);
+    expect(whole, `${click} changes the size`).toBeGreaterThan(20);
+    // it starts from the size it had, and never leaps most of the way in one frame
+    expect(Math.abs(s[1] - s[0]), `${click} starts where it was`).toBeLessThan(whole * 0.2);
+    for (let i = 1; i < s.length; i++) expect(Math.abs(s[i] - s[i - 1])).toBeLessThan(whole * 0.6);
+    if (step) expect(await page.getAttribute('.r-grid', 'data-step')).toBe(step);
+    else await expect(page.locator('#field')).toBeVisible();
+    await settle(page, 400);
+  }
+});
+
+test('no stone reaches out of its own space, whatever its shape', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 1300);
+  await page.click('[data-act=startA]');
+  await settle(page, 1300);
+  const words = await page.$$eval('.word[data-key]', (l) => l.map((e) => (e as HTMLElement).dataset.key!));
+  expect(words).toHaveLength(12);
+  for (const k of words) {
+    const past = await page.evaluate(async (k) => {
+      const d = (window as any).__daroon,
+        c = document.querySelector<HTMLCanvasElement>('#sculpt')!;
+      d.engine.setSpec({ items: [{ key: k }] });
+      await new Promise((r) => setTimeout(r, 900));
+      // the picture is read right after it is drawn: how far its solid part reaches, as a share of the anchor's box
+      const t = document.createElement('canvas');
+      t.width = t.height = 120;
+      const g = t.getContext('2d', { willReadFrequently: true })!;
+      const url = d.snapshot(),
+        im = new Image();
+      im.src = url;
+      await im.decode();
+      g.drawImage(im, 0, 0, 120, 120);
+      const px = g.getImageData(0, 0, 120, 120).data;
+      const a = document.querySelector('#views .view:not(.leaving) [data-anchor]')!.getBoundingClientRect(),
+        b = c.getBoundingClientRect();
+      let out = 0;
+      for (let y = 0; y < 120; y++)
+        for (let x = 0; x < 120; x++) {
+          if (px[(y * 120 + x) * 4 + 3] < 150) continue;
+          const X = b.left + ((x + 0.5) / 120) * b.width,
+            Y = b.top + ((y + 0.5) / 120) * b.height;
+          out = Math.max(out, a.left - X, X - a.right, a.top - Y, Y - a.bottom);
+        }
+      return out;
+    }, k);
+    expect(past, k).toBeLessThanOrEqual(0);
+  }
+});
+
+test('the strength bar follows the finger and settles on the part it is let go in', async ({ page }) => {
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 900);
+  await page.click('[data-act=startA]');
+  await settle(page, 1300);
+  await tap(page, '.word[data-key="امید"]');
+  await page.click('#xbar .primary');
+  await settle(page, 1500);
+  const meter = page.locator('.r-meter'),
+    fill = async () => +(await meter.evaluate((el) => getComputedStyle(el).getPropertyValue('--f')));
+  const tr = (await page.locator('.r-track').boundingBox())!;
+  await page.mouse.move(tr.x + tr.width * 0.5, tr.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(tr.x + tr.width * 0.2, tr.y + 30, { steps: 6 });
+  await expect(meter).toHaveClass(/drag/);
+  expect(await fill()).toBeCloseTo(0.8, 1);
+  await page.mouse.up();
+  await expect(meter).not.toHaveClass(/drag/);
+  expect(await fill()).toBe(1);
+  await expect(page.locator('[data-act=rIntensity][data-n="3"]')).toHaveAttribute('aria-checked', 'true');
+  expect(await page.evaluate(() => String(getSelection()))).toBe('');
+});
+
+test('a word of one’s own: the field folds back if left empty', async ({ page }) => {
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 900);
+  await page.click('[data-act=startA]');
+  await settle(page, 1300);
+  await page.click('[data-act=openCustom]');
+  await expect(page.locator('#customInput')).toBeFocused();
+  await page.locator('.x-intro h1').click();
+  await expect(page.locator('#customInput')).toHaveCount(0);
+  await page.click('[data-act=openCustom]');
+  await page.fill('#customInput', 'بی‌قرار');
+  await page.click('.custom .addbtn');
+  await expect(page.locator('#tray .word')).toHaveText('بی‌قرار');
 });

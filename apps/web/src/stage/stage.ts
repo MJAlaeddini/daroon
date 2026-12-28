@@ -3,6 +3,7 @@ import { $, $$, clamp, lerp } from '../core/util';
 import { Engine, habit, isDark, isSpectrum, reduced } from '../sculpture/engine';
 import { processTraces } from '../sculpture/traces';
 import { artState, loadArt, type Theme } from '../stone/art';
+import { outlineOf, type Frame } from '../stone/compose';
 import { createRenderer, GLStoneRenderer } from '../stone/renderer';
 import { S } from '../state/app';
 
@@ -47,8 +48,44 @@ export function setAura(colours: string[]) {
   auras[0].style.setProperty('--au', c);
   auras[0].classList.add('on');
 }
+/* the safe zone: a stone is centred by its own shape in its anchor's box and never reaches past this part of it, however
+   wide, tall or lopsided it is, so the air the layout leaves around the box stays free. The outline moves smoothly while
+   a stone changes, and so does this. */
+const SAFE = 0.92;
+const DIRS = Array.from({ length: 48 }, (_, i) => {
+  const a = (i / 48) * Math.PI * 2;
+  return [a, Math.cos(a), Math.sin(a)] as const;
+});
+/** The zoom that keeps a frame's stone inside the safe zone, and the middle of its shape (in half images, y up). */
+function fitted(fr: Frame, scale: number) {
+  let l = 0,
+    r = 0,
+    t = 0,
+    b = 0;
+  for (const [a, cx, cy] of DIRS) {
+    const o = outlineOf(fr, a);
+    r = Math.max(r, o * cx);
+    l = Math.min(l, o * cx);
+    t = Math.max(t, o * cy);
+    b = Math.min(b, o * cy);
+  }
+  const half = Math.max(r - l, t - b) / 2;
+  return { zoom: (ZOOM * Math.min(scale, SAFE / (ZOOM * half))) / BLEED, x: (l + r) / 2, y: (t + b) / 2 };
+}
 export function drawStage() {
-  renderer.draw(engine.frame(), { theme: ground(), zoom: (ZOOM * Stage.scale) / BLEED });
+  const fr = engine.frame(),
+    f = fitted(fr, Stage.k);
+  renderer.draw(fr, { theme: ground(), zoom: f.zoom });
+  // parts of the canvas's own size
+  Stage.ox = (-f.x * f.zoom) / 2;
+  Stage.oy = (f.y * f.zoom) / 2;
+  canvas.style.translate = `${(Stage.ox * 100).toFixed(2)}% ${(Stage.oy * 100).toFixed(2)}%`;
+  Stage.dirty = false;
+}
+/** Where the drawn picture is on the screen now (the stage's box, moved by what centres the stone in it). */
+export function drawnRect() {
+  const r = Stage.rect;
+  return r ? { ...r, x: r.x + Stage.ox * r.w, y: r.y + Stage.oy * r.h } : null;
 }
 export const Stage: any = {
   anchor: null,
@@ -61,7 +98,13 @@ export const Stage: any = {
   q: 1,
   shown: false,
   settled: true,
+  /* the anchor's data-scale, and the scale being drawn, which travels to it along with the box */
   scale: 0.56,
+  k: 0.56,
+  ox: 0,
+  oy: 0,
+  /* the canvas was resized and is blank until the next draw */
+  dirty: false,
 };
 export function sizeCanvas(w, h) {
   Stage.cssW = w;
@@ -80,6 +123,23 @@ export function sizeCanvas(w, h) {
   }
   canvas.width = Math.max(2, pw);
   canvas.height = Math.max(2, ph);
+  Stage.dirty = true;
+}
+/** The canvas for a flight: as large as the larger end, so the stone stays sharp all the way. */
+function sizeForFlight(to: { width: number; height: number }) {
+  const f = Stage.from;
+  sizeCanvas(Math.max(to.width, f ? f.w : 0), Math.max(to.height, f ? f.h : 0));
+}
+/** The anchor has just changed its size or place (the next step of a check-in): the stone flies to it from where it is. */
+export function flyToAnchor(ms: number) {
+  const a = Stage.anchor;
+  if (!a || !Stage.shown || !Stage.rect || reduced()) return;
+  Stage.from = { ...Stage.rect, k: Stage.k };
+  Stage.t0 = performance.now();
+  Stage.dur = ms;
+  sizeForFlight(grow(a.getBoundingClientRect()));
+  positionStage(Stage.t0, true);
+  drawStage();
 }
 export function setShown(v) {
   if (Stage.shown === v) return;
@@ -106,13 +166,13 @@ export function pickAnchor() {
   /* on a tab change a sculpture whose page is already sliding away does not fly over to the new one: the new one
      arrives in place, riding with its own page */
   const leaving = Stage.anchor && Stage.anchor.closest('.view.sliding');
-  Stage.from = Stage.shown && Stage.rect && !leaving ? { ...Stage.rect } : null;
+  Stage.from = Stage.shown && Stage.rect && !leaving ? { ...Stage.rect, k: Stage.k } : null;
   Stage.anchor = a;
   Stage.t0 = now;
   Stage.dur = reduced() ? 0 : 950 * (1 - 0.25 * habit());
   stageEl.classList.toggle('over', !!(a && a.hasAttribute('data-over')));
   Stage.scale = a && a.dataset.scale ? +a.dataset.scale : 0.56;
-  if (r && r.width > 8) sizeCanvas(r.width, r.height);
+  if (r && r.width > 8) sizeForFlight(r);
   if (!Stage.from) {
     stageEl.style.opacity = 0;
     Stage.shown = false;
@@ -152,9 +212,11 @@ export function positionStage(now: number, noShow?: boolean) {
     y = lerp(Stage.from.y, y, e);
     w = lerp(Stage.from.w, w, e);
     h = lerp(Stage.from.h, h, e);
+    Stage.k = lerp(Stage.from.k ?? Stage.scale, Stage.scale, e);
     Stage.settled = false;
   } else {
     Stage.settled = true;
+    Stage.k = Stage.scale;
     if (!holding && (Math.abs(r.width - Stage.cssW) > 1.5 || Math.abs(r.height - Stage.cssH) > 1.5))
       sizeCanvas(r.width, r.height);
   }
@@ -203,7 +265,7 @@ export function frame(now) {
     !S.story &&
     document.visibilityState === 'visible' &&
     Stage.cssW &&
-    frameN % every === 0
+    (Stage.dirty || frameN % every === 0)
   ) {
     try {
       drawStage();
