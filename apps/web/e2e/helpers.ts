@@ -40,7 +40,9 @@ export async function watch(page: Page, act: () => Promise<unknown>, ms = 1800) 
       b = samples[i].st;
     if (!a || !b || a.op <= 0.5 || b.op <= 0.5 || a.op - b.op > 0.02) continue;
     const d = Math.hypot(b.x + b.w / 2 - a.x - a.w / 2, b.y + b.h / 2 - a.y - a.h / 2);
-    if (d > 140) jumps.push(Math.round(d));
+    // a slow machine leaves more time between two samples, and the stone honestly travels further in it: a flight
+    // goes at about 1 px per ms at its fastest, so only what is quicker than that allows is a jump
+    if (d > Math.max(140, 1.2 * (samples[i].t - samples[i - 1].t))) jumps.push(Math.round(d));
   }
   return { overlaps: [...new Set(overlaps)], ghosts, jumps, ghostDetail };
 }
