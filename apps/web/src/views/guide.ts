@@ -4,15 +4,14 @@ import { Q1, Q2 } from '../domain/guide';
 import { cvars } from '../domain/lexicon';
 import { S } from '../state/app';
 import { glyph } from '../ui/glyph';
-import { IC } from '../ui/icons';
 import { customHTML } from './explore';
-import { progressBar } from './reflect';
+import { backButton, progressBar } from './reflect';
 
 export function vGuide() {
-  return `<div class="flow-head"><button class="back" data-act="guideBack">${IC.back}بازگشت</button><span id="gstep">${guideProgress()}</span><span class="r-close-pad" aria-hidden="true"></span></div>
+  return `<div class="flow-head">${backButton('guideBack')}<span id="gstep">${guideProgress()}</span><span class="r-close-pad" aria-hidden="true"></span></div>
   <div class="g-grid"><div class="g-stage"><div class="anchor-guide" data-anchor></div></div><div class="g-body" id="gbody">${guideBody()}</div></div>`;
 }
-/** The guide's steps as bars, like every other flow: two questions, then what may fit. */
+/** The guide's steps as dots, like every other flow: two questions, then what may fit. */
 export function guideProgress() {
   const g = S.guide;
   return progressBar(g.step === 'q1' ? 0 : g.step === 'q2' ? 1 : 2, 3);

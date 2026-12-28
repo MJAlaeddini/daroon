@@ -1,4 +1,4 @@
-import { jMonthLen, jOfKey, keyOfJ, todayKey, type SceneId } from '@daroon/shared';
+import { DEFAULT_LEVEL, jMonthLen, jOfKey, keyOfJ, todayKey, type Level, type SceneId } from '@daroon/shared';
 import { guideMods } from '../domain/guide';
 import { HOME_LABS, NEU_LABS, palFor } from '../domain/lexicon';
 import { aggregate, daySpec, entrySpec, todaySoFar } from '../domain/specs';
@@ -7,9 +7,17 @@ import { DB, dayList } from './store';
 import { patternData } from '../views/patterns';
 
 /* ═════════════════════════ app state ═════════════════════════ */
+/** A chosen word; `level` is how strong it was (medium until it is moved). */
+export interface DraftItem {
+  key: string;
+  parent: string | null;
+  custom?: boolean;
+  color?: string | null;
+  level?: Level;
+}
 /** What the person is composing right now: up to three words, an optional context and note. */
 export interface Draft {
-  items: { key: string; parent: string | null; custom?: boolean; color?: string | null }[];
+  items: DraftItem[];
   suggested: string[];
   context: any;
   /** Who or what was around (ids from SCENE_IDS), at most two. */
@@ -20,8 +28,8 @@ export interface Draft {
   palette: number;
   /** the step of the check-in after the words (views/reflect.ts) */
   step: number;
-  /** how strong it was, 1..3 */
-  intensity: number;
+  /** how strong it was, for a check-in without a word */
+  level: Level;
   /** the one small question asked this time, and its answer (null: not answered) */
   meaning: { q: 'heard' | 'control'; a: 'yes' | 'some' | 'no' } | null;
 }
@@ -59,7 +67,7 @@ export const newDraft = (): Draft => ({
   focus: -1,
   palette: -1,
   step: 0,
-  intensity: 2,
+  level: DEFAULT_LEVEL,
   meaning: null,
 });
 export const S: AppState = {
@@ -87,6 +95,10 @@ export const S: AppState = {
 export const isWide = () => matchMedia('(min-width: 700px)').matches;
 export const FLOW = new Set(['explore', 'guide', 'reflect', 'login']);
 
+/** How strong the check-in is as a whole: its strongest feeling, or its own level when it has no word. */
+export const draftLevel = (d: Draft): Level =>
+  d.items.length ? (Math.max(...d.items.map((i) => i.level ?? DEFAULT_LEVEL)) as Level) : d.level;
+
 export function syncEngine() {
   const v = S.view;
   let spec;
@@ -107,7 +119,8 @@ export function syncEngine() {
     spec = {
       items: S.draft.items.map((i) => ({ key: i.key, color: i.color })),
       neutral: 0,
-      intensity: v === 'reflect' ? S.draft.intensity : 2,
+      // the stone moves between calm (1) and lively (3)
+      intensity: v === 'reflect' ? (draftLevel(S.draft) + 1) / 2 : 2,
     };
   engine.setSpec(spec);
   setAura(spec.items.map((x) => palFor(x.key, x.color)[1]));

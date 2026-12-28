@@ -50,7 +50,7 @@ for (const size of SIZES) {
       await page.click('.word[data-key="امید"]');
       await page.click('.word[data-key="نگرانی"]');
       await check('explore');
-      await move('explore→today', () => page.click('.flow-head .back'));
+      await move('explore→today', () => page.click('.flow-head .fh-btn'));
       await move('today→guide', () => page.click('[data-act=startB]'));
       await move('guide q1→q2', () => page.click('.stone[data-id=thoughts]'));
       await move('guide q2→suggestions', () => page.click('.stone[data-id=future]'), 2200);

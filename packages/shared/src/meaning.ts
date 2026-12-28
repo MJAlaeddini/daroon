@@ -11,6 +11,19 @@ export const INTENSITIES = [1, 2, 3] as const;
 export type Intensity = (typeof INTENSITIES)[number];
 export const INTENSITY_LABEL: Record<Intensity, string> = { 1: 'کم', 2: 'متوسط', 3: 'زیاد' };
 
+/**
+ * How strong each feeling was, asked per feeling in five levels. The check-in as a whole keeps `intensity` (1..3) beside
+ * it, for what reads one strength per check-in and for app versions from before the levels.
+ */
+export const LEVELS = [1, 2, 3, 4, 5] as const;
+export type Level = (typeof LEVELS)[number];
+export const LEVEL_LABEL: Record<Level, string> = { 1: 'خیلی کم', 2: 'کم', 3: 'متوسط', 4: 'زیاد', 5: 'خیلی زیاد' };
+export const DEFAULT_LEVEL: Level = 3;
+export const isLevel = (x: unknown): x is Level => LEVELS.includes(x as Level);
+export const intensityOf = (l: Level): Intensity => (l < 3 ? 1 : l === 3 ? 2 : 3);
+/** The nearest level to a check-in's older three-part strength (medium when it wasn't asked). */
+export const levelFrom = (intensity: unknown): Level => (intensity === 1 ? 2 : intensity === 3 ? 4 : DEFAULT_LEVEL);
+
 export const MEANING_QS = ['heard', 'control'] as const;
 export type MeaningQ = (typeof MEANING_QS)[number];
 export const MEANING_AS = ['yes', 'some', 'no'] as const;

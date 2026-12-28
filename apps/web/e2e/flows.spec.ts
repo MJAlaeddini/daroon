@@ -128,16 +128,14 @@ test('a check-in goes step by step: strength, where, one small question, a line;
   await page.click('#xbar .primary');
   await settle(page, 1500);
   expect(await page.getAttribute('.r-grid', 'data-step')).toBe('strength');
-  // dragging along the meter (right to left, like the text) passes through to «a lot»
-  const tr = (await page.locator('.r-meter .r-track').boundingBox())!;
-  await page.mouse.move(tr.x + tr.width - 4, tr.y + tr.height / 2);
+  // pulling the row to the left, the way it fills, reaches «very strong» and goes no further
+  const row = (await page.locator('.s-row').boundingBox())!;
+  await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2);
   await page.mouse.down();
-  await page.mouse.move(tr.x + 2, tr.y + tr.height / 2, { steps: 8 });
+  await page.mouse.move(row.x - 20, row.y + row.height / 2, { steps: 8 });
   await page.mouse.up();
-  expect(await page.evaluate('__daroon.S.draft.intensity')).toBe(3);
-  await tap(page, '[data-act=rIntensity][data-n="1"]');
-  expect(await page.getAttribute('[data-act=rIntensity][data-n="1"]', 'aria-checked')).toBe('true');
-  await tap(page, '[data-act=rIntensity][data-n="3"]');
+  expect(await page.evaluate('__daroon.S.draft.items[0].level')).toBe(5);
+  await expect(page.locator('.s-row')).toHaveAttribute('aria-valuetext', 'خیلی زیاد');
   await page.click('[data-act=rNext]');
   await settle(page, 700);
   expect(await page.getAttribute('.r-grid', 'data-step')).toBe('where');
@@ -157,9 +155,9 @@ test('a check-in goes step by step: strength, where, one small question, a line;
   await settle(page, 2800);
   expect(
     await page.evaluate(
-      '__daroon.DB.entries.filter(e => !e.demo).map(e => ({ i: e.intensity, m: e.meaning, s: e.scenes }))',
+      '__daroon.DB.entries.filter(e => !e.demo).map(e => ({ i: e.intensity, l: e.emotions[0].level, m: e.meaning, s: e.scenes }))',
     ),
-  ).toEqual([{ i: 3, m: { q: 'heard', a: 'no' }, s: ['friends'] }]);
+  ).toEqual([{ i: 3, l: 5, m: { q: 'heard', a: 'no' }, s: ['friends'] }]);
 });
 
 test('a check-in can say who or what was around (two at most), and patterns take a yes or a no', async ({ page }) => {
@@ -704,28 +702,61 @@ test('no stone reaches out of its own space, whatever its shape', async ({ page 
   }
 });
 
-test('the strength bar follows the finger and settles on the part it is let go in', async ({ page }) => {
+test('each feeling has its own strength: its row follows the finger and rests on an anchor', async ({ page }) => {
   await open(page);
   await page.click('[data-act=loginSkip]');
   await settle(page, 900);
   await page.click('[data-act=startA]');
   await settle(page, 1300);
-  await tap(page, '.word[data-key="امید"]');
+  for (const k of ['امید', 'نگرانی']) await tap(page, `.word[data-key="${k}"]`);
   await page.click('#xbar .primary');
   await settle(page, 1500);
-  const meter = page.locator('.r-meter'),
-    fill = async () => +(await meter.evaluate((el) => getComputedStyle(el).getPropertyValue('--f')));
-  const tr = (await page.locator('.r-track').boundingBox())!;
-  await page.mouse.move(tr.x + tr.width * 0.5, tr.y + 30);
+  const rows = page.locator('.s-row'),
+    levels = () => page.evaluate('__daroon.S.draft.items.map(i => i.level ?? 3)');
+  await expect(rows).toHaveCount(2);
+  // the middle of the grip, against the anchors
+  const off = (i: number) =>
+    rows.nth(i).evaluate((el) => {
+      const mid = (r: DOMRect) => r.left + r.width / 2,
+        grip = el.querySelector('.s-fill')!.getBoundingClientRect().left + 16.5;
+      return Math.min(
+        ...Array.from(el.querySelectorAll('.s-dots i')).map((d) => Math.abs(mid(d.getBoundingClientRect()) - grip)),
+      );
+    });
+  expect(await off(0)).toBeLessThan(1);
+  const dots = await rows
+    .nth(0)
+    .locator('.s-dots i')
+    .evaluateAll((l) => l.map((d) => d.getBoundingClientRect().left + 3));
+  const box = (await rows.nth(0).boundingBox())!,
+    y = box.y + box.height / 2,
+    step = dots[0] - dots[1];
+  // a third of the way past the next anchor: held between the two, then home
+  await page.mouse.move(box.x + box.width / 2, y);
   await page.mouse.down();
-  await page.mouse.move(tr.x + tr.width * 0.2, tr.y + 30, { steps: 6 });
-  await expect(meter).toHaveClass(/drag/);
-  expect(await fill()).toBeCloseTo(0.8, 1);
+  await page.mouse.move(box.x + box.width / 2 - step * 1.35, y, { steps: 8 });
+  await expect(rows.nth(0)).toHaveClass(/held/);
+  expect(await off(0)).toBeGreaterThan(1);
+  await page.waitForTimeout(90);
   await page.mouse.up();
-  await expect(meter).not.toHaveClass(/drag/);
-  expect(await fill()).toBe(1);
-  await expect(page.locator('[data-act=rIntensity][data-n="3"]')).toHaveAttribute('aria-checked', 'true');
+  await expect(rows.nth(0)).not.toHaveClass(/held/);
+  await expect.poll(() => off(0)).toBeLessThan(1);
+  expect(await levels()).toEqual([4, 3]);
+  // a tap goes to the anchor under it, the arrows step, and the other row is left alone
+  const second = (await rows.nth(1).boundingBox())!;
+  await page.mouse.click(dots[1], second.y + second.height / 2);
+  await expect.poll(levels).toEqual([4, 2]);
+  await rows.nth(1).press('ArrowRight');
+  await expect.poll(levels).toEqual([4, 1]);
+  await expect(rows.nth(1)).toHaveAttribute('aria-valuetext', 'خیلی کم');
   expect(await page.evaluate(() => String(getSelection()))).toBe('');
+  // both are still there after a step forward and back
+  await page.click('[data-act=rNext]');
+  await settle(page, 700);
+  await page.click('[data-act=rBack]');
+  await settle(page, 700);
+  await expect(rows.nth(0)).toHaveAttribute('aria-valuenow', '4');
+  expect(await off(1)).toBeLessThan(1);
 });
 
 test('a word of one’s own: the field folds back if left empty', async ({ page }) => {

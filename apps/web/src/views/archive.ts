@@ -1,6 +1,8 @@
 import {
   ANSWER_LABEL,
   INTENSITY_LABEL,
+  LEVEL_LABEL,
+  isLevel,
   J_MONTHS,
   MEANING,
   SCENES,
@@ -266,16 +268,25 @@ export function entryDetailHTML(e, back = false) {
     t = fa(e.time),
     j = jOfKey(e.day),
     scenes = (e.scenes || []).filter(isScene).map((s) => SCENES[s]);
+  /* each feeling says how strong it was (after a space, or the Persian letters would join); a check-in without a word,
+     or from before that was asked, says it once */
+  const perFeeling = e.emotions.some((x) => isLevel(x.level)),
+    whole = perFeeling ? '' : LEVEL_LABEL[e.level] || INTENSITY_LABEL[e.intensity];
   /* how strong it was, where, and the small question's answer: one row of the same quiet capsules */
   const tags = [
-    ...(INTENSITY_LABEL[e.intensity] ? [`پررنگی ${INTENSITY_LABEL[e.intensity]}`] : []),
+    ...(whole ? [`پررنگی ${whole}`] : []),
     ...scenes,
     ...(e.meaning && MEANING[e.meaning.q]
       ? [`${MEANING[e.meaning.q].ask.replace('؟', '')}؟ ${ANSWER_LABEL[e.meaning.a]}`]
       : []),
   ];
   const feels = e.emotions.length
-    ? e.emotions.map((x) => `<span style="--c1:${palFor(x.key, x.color)[1]}">${esc(labelOf(x.key))}</span>`).join('')
+    ? e.emotions
+        .map(
+          (x) =>
+            `<span style="--c1:${palFor(x.key, x.color)[1]}">${esc(labelOf(x.key))}${isLevel(x.level) ? ` <small>${LEVEL_LABEL[x.level]}</small>` : ''}</span>`,
+        )
+        .join('')
     : '<span class="un">حالی بی‌نام</span>';
   const pager =
     n > 1

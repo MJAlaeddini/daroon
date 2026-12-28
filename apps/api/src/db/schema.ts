@@ -83,6 +83,7 @@ export const entries = pgTable(
       .notNull()
       .default(sql`'[]'::jsonb`),
     intensity: smallint('intensity'),
+    level: smallint('level'),
     meaning: jsonb('meaning').$type<Meaning | null>(),
     unnamed: boolean('unnamed').notNull(),
     path: text('path').notNull(),

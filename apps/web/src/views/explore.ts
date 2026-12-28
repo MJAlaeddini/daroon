@@ -5,7 +5,7 @@ import { S } from '../state/app';
 import { WORD_COLOUR } from '../domain/lexicon';
 import { EMOTIONS } from '../stone/presets';
 import { IC } from '../ui/icons';
-import { progressBar } from './reflect';
+import { backButton, progressBar } from './reflect';
 
 /* The twelve words are set like a short poem, three to a line, from the light feelings to the heavy ones. A touched word
    gives a drop of its light to the one stone above them (features/breath.ts) and from then on is the brightest word of
@@ -44,7 +44,7 @@ export function vExplore() {
         )
         .join('')}</div>`,
   ).join('');
-  return `<div class="flow-head"><button class="back" data-act="back">${IC.back}بازگشت</button>${S.editing ? '<span class="step">ویرایش ردپا</span>' : progressBar(0)}<span class="r-close-pad" aria-hidden="true"></span></div>
+  return `<div class="flow-head">${backButton('back')}${S.editing ? '<span class="step">ویرایش ردپا</span>' : progressBar(0)}<span class="r-close-pad" aria-hidden="true"></span></div>
   <div class="x-grid">
     <div class="x-intro"><h1 class="ed r" style="--i:0" tabindex="-1" data-autofocus>بین احساس‌ها بگرد</h1><p class="vh">تا سه تا. هر کدوم، درونت رو یه جور شکل می‌ده.</p></div>
     <div class="x-stage">

@@ -87,9 +87,9 @@ describe('sync', () => {
 
   it('accepts custom words and personal colours', async () => {
     const c = await signInWithEmail(h, 'custom@example.com');
-    const e = entry({ emotions: [{ key: 'custom:بی‌حس', parent: null, custom: true, color: 'lilac' }] });
+    const e = entry({ emotions: [{ key: 'custom:بی‌حس', parent: null, custom: true, color: 'lilac', level: 4 }] });
     const r = (await c.post('/api/sync', { since: 0, changes: [e] })).json();
-    expect(r.changes[0].emotions[0]).toEqual({ key: 'custom:بی‌حس', parent: null, custom: true, color: 'lilac' });
+    expect(r.changes[0].emotions[0]).toEqual(e.emotions[0]);
   });
 
   it('carries who or what was around, and old devices that send none get none', async () => {
@@ -105,13 +105,26 @@ describe('sync', () => {
 
   it('carries how strong it was and the small question, and refuses what is not one of them', async () => {
     const c = await signInWithEmail(h, 'meaning@example.com');
-    const e = entry({ intensity: 3, meaning: { q: 'heard', a: 'no' } }),
+    const e = entry({
+        emotions: [{ key: 'غم', level: 5 }, { key: 'امید' }],
+        intensity: 3,
+        level: 5,
+        meaning: { q: 'heard', a: 'no' },
+      }),
       bare = entry();
     const r = (await c.post('/api/sync', { since: 0, changes: [e, bare] })).json();
     const got = (id: string) => r.changes.find((x: { id: string }) => x.id === id);
     expect(got(e.id)).toMatchObject({ intensity: 3, meaning: { q: 'heard', a: 'no' } });
-    expect(got(bare.id)).toMatchObject({ intensity: null, meaning: null });
-    for (const bad of [{ intensity: 4 }, { meaning: { q: 'heard', a: 'maybe' } }, { meaning: { q: 'mood', a: 'yes' } }])
+    expect(got(e.id).level).toBe(5);
+    expect(got(e.id).emotions.map((x: { level: number | null }) => x.level)).toEqual([5, null]);
+    expect(got(bare.id)).toMatchObject({ intensity: null, level: null, meaning: null });
+    for (const bad of [
+      { intensity: 4 },
+      { level: 6 },
+      { emotions: [{ key: 'غم', level: 0 }] },
+      { meaning: { q: 'heard', a: 'maybe' } },
+      { meaning: { q: 'mood', a: 'yes' } },
+    ])
       expect((await c.post('/api/sync', { since: 0, changes: [entry(bad)] })).statusCode).toBe(400);
   });
 
