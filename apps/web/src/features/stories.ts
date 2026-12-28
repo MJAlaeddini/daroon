@@ -263,8 +263,8 @@ function show(i: number, dir: number) {
     x.classList.toggle('on', !!p?.days.includes(days[d]));
     x.classList.toggle('was', !!from && days[d] < from);
   });
-  el.querySelector<HTMLElement>('.st-tap.prev')!.disabled = !i;
-  el.querySelector<HTMLElement>('.st-tap.next')!.disabled = i === t.pages.length;
+  el.querySelector<HTMLButtonElement>('.st-tap.prev')!.disabled = !i;
+  el.querySelector<HTMLButtonElement>('.st-tap.next')!.disabled = i === t.pages.length;
   el.querySelector('.st-where')!.textContent =
     `${fa(i + 1)} از ${fa(t.pages.length + 1)}${p?.days.length ? `، ${p.days.map((d) => WD[wdIndex(d)]).join('، ')}` : ''}`;
   if (kind === 'end') setOwn(t.week, { seen: true });
