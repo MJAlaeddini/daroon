@@ -15,11 +15,15 @@ export const EmotionKey = z
   .max(CUSTOM_PREFIX.length + MAX_CUSTOM_LEN)
   .refine((k) => isKnownEmotion(k) || isCustomEmotion(k), 'unknown emotion');
 
+/** How strong, 1..5 (absent on check-ins made before it was asked this way). */
+const Level = z.number().int().min(1).max(5).nullable().default(null);
+
 export const EmotionItem = z.object({
   key: EmotionKey,
   parent: z.string().max(32).nullable().default(null),
   custom: z.boolean().default(false),
   color: z.enum(SWATCH_IDS).nullable().default(null),
+  level: Level,
 });
 export type EmotionItem = z.infer<typeof EmotionItem>;
 
@@ -57,8 +61,10 @@ export const SyncedEntry = z.object({
   suggested: z.array(z.string().max(40)).max(8).default([]),
   context: EntryContext.nullable().default(null),
   scenes: Scenes.default([]),
-  /** how strong it was, 1..3 (absent on check-ins made before it was asked) */
+  /** how strong it was as a whole, 1..3 (absent on check-ins made before it was asked) */
   intensity: z.number().int().min(1).max(3).nullable().default(null),
+  /** how strong a check-in without a word was, or the strongest of its feelings */
+  level: Level,
   meaning: Meaning.nullable().default(null),
   unnamed: z.boolean(),
   path: z.enum(['explore', 'guide', 'write']).default('explore'),
@@ -118,6 +124,7 @@ export const StoryEntryInput = SyncedEntry.pick({
   context: true,
   scenes: true,
   intensity: true,
+  level: true,
   meaning: true,
 }).extend({
   note: z.string().max(2000).default(''),

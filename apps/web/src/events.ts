@@ -1,5 +1,5 @@
 import { jOfKey, keyAdd, wdIndex, weekStart } from '@daroon/shared';
-import { ACT, reRenderReflect, setIntensity } from './actions';
+import { ACT, reRenderReflect } from './actions';
 import { $ } from './core/util';
 import { pwTyped, submitCode, submitName, submitEmail, submitPassword, userTyped } from './features/account';
 import { addCustom, swapGuide } from './features/draft';
@@ -14,6 +14,7 @@ import { selectDay } from './ui/day-select';
 import { IC } from './ui/icons';
 import { TAB, go, refreshArchive, refreshExplore, refreshStone, renderView } from './ui/render';
 import { wordColours } from './views/explore';
+import { armDiscard } from './views/reflect';
 import { closeSheet, refreshArchiveSelOnly } from './ui/sheets';
 import { applyTheme, themeChanged } from './ui/theme';
 
@@ -129,11 +130,7 @@ document.addEventListener('focusout', (e: any) => {
 document.addEventListener('input', (e: any) => {
   if (e.target.id === 'noteInput') {
     S.draft.note = e.target.value;
-    if (S.discardArm) {
-      S.discardArm = false;
-      const b = $('[data-act="discard"]');
-      if (b) b.textContent = 'بستن';
-    }
+    if (S.discardArm) armDiscard(false);
   }
 });
 document.addEventListener('keydown', (e: any) => {
@@ -219,57 +216,3 @@ document.addEventListener(
   },
   true,
 );
-
-/* the strength bar (it fills from the right, like the text): pulled, its fill stays under the finger and the stone
-   answers at each part it enters; let go, it settles on the part it is in. A plain tap is a click on that part. */
-let pull: { id: number; x: number; meter: HTMLElement } | null = null;
-document.addEventListener('pointerdown', (e: PointerEvent) => {
-  const tr = (e.target as HTMLElement).closest?.('.r-track');
-  if (tr && e.isPrimary) pull = { id: e.pointerId, x: e.clientX, meter: tr.closest('.r-meter') as HTMLElement };
-});
-document.addEventListener('pointermove', (e: PointerEvent) => {
-  if (!pull || pull.id !== e.pointerId || !e.buttons) return;
-  const { meter } = pull;
-  if (!meter.classList.contains('drag')) {
-    if (Math.abs(e.clientX - pull.x) < 5) return;
-    meter.classList.add('drag');
-  }
-  const r = meter.querySelector('.r-track')!.getBoundingClientRect(),
-    f = Math.max(0.1, Math.min(1, (r.right - e.clientX) / r.width));
-  meter.style.setProperty('--f', f.toFixed(4));
-  setIntensity(Math.ceil(f * 3));
-});
-for (const ev of ['pointerup', 'pointercancel'] as const)
-  document.addEventListener(ev, (e: PointerEvent) => {
-    if (!pull || pull.id !== e.pointerId) return;
-    pull.meter.classList.remove('drag');
-    pull.meter.style.setProperty('--f', String(S.draft.intensity / 3));
-    pull = null;
-  });
-
-/* «how strong was it?»: holding the stone raises it through a little, medium, a lot (a small tick at each), and
-   letting go keeps where it reached; a short tap does nothing, so scrolling past it never changes the answer */
-let hold: { t0: number; id: number; timer: ReturnType<typeof setInterval> } | null = null;
-const endHold = () => {
-  if (hold) clearInterval(hold.timer);
-  hold = null;
-};
-document.addEventListener('pointerdown', (e: PointerEvent) => {
-  const a = (e.target as HTMLElement).closest?.('.r-grid[data-step="strength"] .anchor-reflect');
-  if (!a || !e.isPrimary) return;
-  endHold();
-  const t0 = performance.now();
-  hold = {
-    t0,
-    id: e.pointerId,
-    timer: setInterval(() => {
-      const held = performance.now() - t0;
-      if (held >= 220) setIntensity(held < 700 ? 1 : held < 1200 ? 2 : 3);
-      if (held >= 1200) endHold();
-    }, 50),
-  };
-});
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'blur'] as const)
-  addEventListener(ev, (e: Event) => {
-    if (hold && (!(e instanceof PointerEvent) || e.pointerId === hold.id)) endHold();
-  });

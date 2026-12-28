@@ -6,11 +6,14 @@ import { fa } from './digits';
 import { WD, wdIndex, weekRange } from './jalali';
 import { SCENES, SCENE_WHEN, isScene, type SceneId } from './insights';
 import { familyOf, labelOf } from './lexicon';
+import { LEVEL_LABEL, isLevel, type Level } from './meaning';
 
 export interface StoryEntry {
   day: string;
   time: string;
-  emotions: { key: string }[];
+  emotions: { key: string; level?: number | null }[];
+  /** how strong a check-in without a word was */
+  level?: number | null;
   context: { name: string; value: string } | null;
   scenes?: readonly string[];
   note?: string;
@@ -25,6 +28,11 @@ export function storyPrompt(ws: string, list: StoryEntry[], allowed: string[]): 
     روز: WD[wdIndex(e.day)],
     ساعت: e.time,
     احساس‌ها: e.emotions.map((x) => labelOf(x.key)),
+    شدت:
+      e.emotions
+        .filter((x) => isLevel(x.level))
+        .map((x) => `${labelOf(x.key)}: ${LEVEL_LABEL[x.level as Level]}`)
+        .join('، ') || (!e.emotions.length && isLevel(e.level) ? LEVEL_LABEL[e.level] : null),
     بی‌نام: !e.emotions.length,
     زمینه: e.context ? `${e.context.name}: ${e.context.value}` : null,
     'کجا یا با کی':

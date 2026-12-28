@@ -201,10 +201,12 @@ async function write(ws: string, el: HTMLElement): Promise<boolean> {
         parent: x.parent ?? null,
         custom: !!x.custom,
         color: x.color ?? null,
+        level: x.level ?? null,
       })),
       context: e.context ?? null,
       scenes: e.scenes || [],
       intensity: e.intensity ?? null,
+      level: e.level ?? null,
       meaning: e.meaning ?? null,
       note: (e.note || '').slice(0, 2000),
     }));

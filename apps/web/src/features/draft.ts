@@ -1,9 +1,9 @@
-import { keyOf, pad } from '@daroon/shared';
+import { DEFAULT_LEVEL, intensityOf, isLevel, keyOf, levelFrom, pad } from '@daroon/shared';
 import { $, uid } from '../core/util';
 import { lex } from '../domain/lexicon';
 import { reduced } from '../sculpture/engine';
 import { engine, snapshot, drawnRect } from '../stage/stage';
-import { S, isWide, newDraft, syncEngine } from '../state/app';
+import { S, draftLevel, isWide, newDraft, syncEngine } from '../state/app';
 import { DB, persist, reindex } from '../state/store';
 import { showDone } from '../ui/done';
 import { go, renderView } from '../ui/render';
@@ -69,6 +69,7 @@ export function draftFromEntry(e) {
       parent: x.parent || lex(x.key).parent || null,
       custom: !!x.custom,
       color: x.color || null,
+      level: isLevel(x.level) ? x.level : levelFrom(e.intensity),
     })),
     suggested: [],
     context: e.context,
@@ -78,7 +79,7 @@ export function draftFromEntry(e) {
     focus: -1,
     palette: -1,
     step: 0,
-    intensity: [1, 2, 3].includes(e.intensity) ? e.intensity : 2,
+    level: isLevel(e.level) ? e.level : levelFrom(e.intensity),
     meaning: e.meaning || null,
   };
 }
@@ -92,14 +93,18 @@ export async function saveDraft() {
     parent: it.parent || null,
     custom: !!it.custom,
     color: it.color || null,
+    level: it.level ?? DEFAULT_LEVEL,
   }));
+  const level = draftLevel(d),
+    intensity = intensityOf(level);
   if (S.editing) {
     const e = DB.entries.find((x) => x.id === S.editing);
     if (e) {
       Object.assign(e, {
         emotions,
         scenes: [...d.scenes],
-        intensity: d.intensity,
+        intensity,
+        level,
         meaning: d.meaning,
         unnamed: !emotions.length,
         note: d.note.trim(),
@@ -131,7 +136,8 @@ export async function saveDraft() {
     suggested: (d.suggested || []).filter((k) => !emotions.some((x) => x.key === k)),
     context: d.context || null,
     scenes: [...d.scenes],
-    intensity: d.intensity,
+    intensity,
+    level,
     meaning: d.meaning,
     unnamed: !emotions.length,
     note: d.note.trim(),

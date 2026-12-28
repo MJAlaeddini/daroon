@@ -40,7 +40,7 @@ import { dayDetailHTML, jumpHTML } from './views/archive';
 import { trayHTML, wordColours } from './views/explore';
 import { breatheIn, breatheOut } from './features/breath';
 import { monthsPage, shownPatterns } from './views/patterns';
-import { LEVEL_SAY, STEPS, reflectBody, reflectProgress, vReflect } from './views/reflect';
+import { STEPS, armDiscard, reflectBody, reflectProgress, vReflect } from './views/reflect';
 import { haptic } from './ui/haptics';
 
 /** Move to a step of the check-in. The question leaves to the side it came from, then the stone flies to its next size as
@@ -50,7 +50,6 @@ export function goStep(n: number) {
     was = d.step;
   d.note = $('#noteInput')?.value ?? d.note;
   d.step = Math.max(0, Math.min(STEPS.length - 1, n));
-  S.discardArm = false;
   const body = $('#rbody'),
     grid = $('.r-grid');
   if (!body || !grid) return renderView({ quiet: true });
@@ -70,43 +69,14 @@ function showStep(body: HTMLElement, grid: HTMLElement) {
   const prog = $('.r-prog');
   if (prog) prog.outerHTML = reflectProgress();
   const backBtn = $('[data-act="rBack"]');
-  if (backBtn && backBtn.lastChild) backBtn.lastChild.textContent = d.step ? 'قبلی' : 'کلمه‌ها';
+  backBtn?.setAttribute('aria-label', d.step ? 'قبلی' : 'کلمه‌ها');
+  armDiscard(false);
   syncEngine();
   requestAnimationFrame(() =>
     (body.querySelector('[data-autofocus]') as HTMLElement | null)?.focus({ preventScroll: true }),
   );
   if (!isWide()) window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
 }
-/** How strong it was: the buttons follow, the stone answers. */
-export function setIntensity(n: number) {
-  n = Math.max(1, Math.min(3, Math.round(n)));
-  if (S.draft.intensity === n) return;
-  S.draft.intensity = n;
-  $$('[data-act="rIntensity"]').forEach((b) => {
-    const on = String(+b.dataset.n === n);
-    b.setAttribute('aria-checked', on);
-    b.setAttribute('aria-pressed', on);
-  });
-  const meter = $('.r-meter'),
-    say = $('.r-say');
-  // while a finger holds the fill it stays under the finger (events.ts)
-  if (meter && !meter.classList.contains('drag')) meter.style.setProperty('--f', String(n / 3));
-  if (say) {
-    say.textContent = LEVEL_SAY[n as 1 | 2 | 3];
-    if (!reduced())
-      say.animate(
-        [
-          { opacity: 0, translate: '0 4px' },
-          { opacity: 1, translate: '0 0' },
-        ],
-        { duration: 240, easing: 'cubic-bezier(.32,.72,0,1)' },
-      );
-  }
-  haptic(6 + 4 * n);
-  syncEngine();
-  engine.pulse(0.25 * n);
-}
-
 export const ACT = {
   startA() {
     if (!S.editing) {
@@ -366,9 +336,6 @@ export const ACT = {
     ).onfinish = () => renderView({ quiet: true });
   },
   /* ── the check-in, step by step (views/reflect.ts) ── */
-  rIntensity(el) {
-    setIntensity(+el.dataset.n);
-  },
   /* a sentence starter goes where the note continues, and the caret waits after it */
   noteStart(el) {
     const t = $('#noteInput');
@@ -425,10 +392,8 @@ export const ACT = {
   discard() {
     const v = ($('#noteInput')?.value ?? S.draft.note).trim();
     if (v && !S.discardArm) {
-      S.discardArm = true;
       S.draft.note = $('#noteInput')?.value ?? S.draft.note;
-      const b = $('[data-act="discard"]');
-      if (b) b.textContent = 'پاک بشه؟';
+      armDiscard(true);
       return;
     }
     exitFlow('چیزی ثبت نشد.');
