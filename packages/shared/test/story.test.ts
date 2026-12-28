@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localStory, normStory, storyPrompt } from '../src/story';
+import { normStory, quoteOf, storyPrompt, tellWeek, type WeekEntry } from '../src/story';
 import { SyncedEntry, StoryRequest } from '../src/schemas';
 import { familyOf, isKnownEmotion } from '../src/lexicon';
 
@@ -32,10 +32,73 @@ describe('story', () => {
     ]);
     expect(() => normStory({ pages: [{ text: 'a' }] }, [])).toThrow();
   });
-  it('writes a local fallback', () => {
-    const s = localStory(entries);
-    expect(s.title).toBe('هفته‌ای به رنگ امید');
-    expect(s.pages.length).toBeGreaterThanOrEqual(3);
+});
+
+const e = (day: string, time: string, words: string[], more: Partial<WeekEntry> = {}): WeekEntry => ({
+  id: day + time,
+  day,
+  time,
+  emotions: words.map((key) => ({ key })),
+  context: null,
+  ...more,
+});
+/** Saturday 28 Azar to Friday 4 Dey 1405; nothing on Monday. */
+const week = [
+  e('2026-12-19', '10:00', ['نگرانی'], { scenes: ['work'] }),
+  e('2026-12-20', '18:00', ['نگرانی', 'دلتنگی'], { scenes: ['work'] }),
+  e('2026-12-22', '23:10', ['غم'], { scenes: ['alone'], intensity: 3, note: 'دلم می‌خواست یکی فقط گوش بده. خسته‌ام.' }),
+  e('2026-12-23', '20:00', ['امید', 'صمیمیت'], { scenes: ['friends'] }),
+  e('2026-12-24', '12:00', ['آرامش']),
+  e('2026-12-25', '17:00', ['آرامش', 'خوشحالی'], { scenes: ['family'] }),
+];
+
+describe('a week told from its entries', () => {
+  const t = tellWeek(week),
+    by = (k: string) => t.pages.find((p) => p.kind === k)!;
+  it('finds how it began, where, a line of their own, the turn and what followed, in order', () => {
+    expect(t.title).toBe('از نگرانی تا آرامش');
+    expect(t.pages.map((p) => p.kind)).toEqual(['start', 'moment', 'turn', 'after', 'end']);
+    expect(by('start').text).toBe(
+      'شنبه با «نگرانی» شروع شد. یکشنبه هم همون بود و «دلتنگی» کنارش نشست. هر بار «نگرانی» اومد، سر کار یا درس بودی.',
+    );
+    expect(by('turn')).toMatchObject({ days: ['2026-12-23'], key: 'امید', from: 'غم', say: 'بعد، چهارشنبه شد.' });
+    expect(by('turn').text).toBe('با دوستات بودی و برای اولین بار توی این هفته «امید» اومد.');
+    expect(by('after').text).toBe('پنجشنبه با «آرامش» گذشت و جمعه، کنار خانواده، با «آرامش» و «خوشحالی» تموم شد.');
+    expect(by('end').text).toBe('چی باعث شد چهارشنبه فرق کنه؟');
+  });
+  it('gives a setting its own page when it is about another feeling', () => {
+    const o = tellWeek([
+      e('2026-12-19', '10:00', ['آرامش']),
+      e('2026-12-20', '10:00', ['آرامش', 'نگرانی'], { scenes: ['work'] }),
+      e('2026-12-21', '10:00', ['آرامش', 'نگرانی'], { scenes: ['work'] }),
+    ]);
+    expect(o.pages[1]).toMatchObject({ kind: 'where', key: 'نگرانی', days: ['2026-12-20', '2026-12-21'] });
+  });
+  it('points at the note and never copies it', () => {
+    expect(by('moment')).toMatchObject({ entry: '2026-12-2223:10', text: 'سه‌شنبه شب نوشته بودی' });
+    expect(JSON.stringify(t)).not.toContain('گوش بده');
+    expect(quoteOf(week[2].note)).toBe('دلم می‌خواست یکی فقط گوش بده');
+    expect(quoteOf('خب')).toBeNull();
+    expect(quoteOf('کلمه '.repeat(40))!.length).toBeLessThanOrEqual(91);
+  });
+  it('claims no change where there was none', () => {
+    const same = tellWeek([week[0], week[1], e('2026-12-22', '09:00', ['نگرانی'])]);
+    expect(same.pages.map((p) => p.kind)).toEqual(['start', 'end']);
+    expect(same.title).toBe('هفته‌ای به رنگ نگرانی');
+    expect(same.pages[0].text).toContain('یکشنبه و سه‌شنبه هم باهات موند.');
+  });
+  it('tells a change toward heavier feelings in the same plain way', () => {
+    const down = tellWeek([e('2026-12-19', '10:00', ['خوشحالی']), e('2026-12-23', '10:00', ['خشم'])]);
+    expect(down.title).toBe('از خوشحالی تا خشم');
+    expect(down.pages[1].text).toBe('برای اولین بار توی این هفته «خشم» اومد.');
+  });
+  it('has something to say about unnamed moments and one busy day', () => {
+    const none = tellWeek([e('2026-12-19', '10:00', []), e('2026-12-19', '12:00', [])]);
+    expect(none.title).toBe('هفته‌ای بی‌نام');
+    expect(none.pages).toHaveLength(2);
+    const one = tellWeek([e('2026-12-21', '10:00', ['custom:بی‌حس']), e('2026-12-21', '12:00', [])]);
+    expect(one.pages[0].text).toBe('ردپاهای این هفته از دوشنبه شروع شد، با «بی‌حس».');
+    expect(one.pages[1].text).toContain('یه بار هم حالی داشتی');
   });
 });
 

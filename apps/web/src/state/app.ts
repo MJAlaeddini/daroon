@@ -32,7 +32,8 @@ export interface AppState {
   guide: { step: string; q1: string | null; q2: string | null } | null;
   editing: string | null;
   arch: { mode: 'week' | 'month'; cursor: string; sel: string; jump: boolean; jy: number | null };
-  pat: { range: number; mOff: number };
+  /** `shelf`: how many weeks the shelf shows, once more were asked for */
+  pat: { range: number; mOff: number; shelf?: number };
   customOpen: boolean;
   story: any;
   done: any;

@@ -588,16 +588,14 @@ test('a story opened by day shows its stone, though its night painting still has
       localStorage.setItem(
         'daroon.v1',
         JSON.stringify({
-          entries: [],
-          stories: [
-            {
-              id: 's1',
-              week: '2026-01-03',
-              title: 'هفته‌ی آروم',
-              weekKeys: ['آرامش', 'خوشحالی'],
-              pages: [{ key: 'آرامش', text: 'یه هفته‌ی آروم.' }],
-            },
-          ],
+          seeded: true,
+          entries: ['2026-01-03', '2026-01-05'].map((day) => ({
+            id: day,
+            day,
+            time: '10:00',
+            emotions: [{ key: 'آرامش', parent: 'آرامش' }],
+            createdAt: day + 'T10:00:00.000Z',
+          })),
           settings: { direction: 'light' },
           nightDefault: true,
           loginDone: true,
@@ -605,8 +603,10 @@ test('a story opened by day shows its stone, though its night painting still has
       );
   });
   const errors = await open(page);
-  await page.evaluate("__daroon.ACT.openStory({ dataset: { id: 's1' } })");
-  const art = page.locator('.story .st-art');
+  await page.evaluate("__daroon.ACT.weekStory({ dataset: { w: '2026-01-03' } })");
+  await settle(page, 500);
+  await page.evaluate('__daroon.ACT.storyNext()');
+  const art = page.locator('.story .st-page.start .st-art');
   await expect(art).toHaveCount(1);
   await expect.poll(() => art.getAttribute('src'), { timeout: 15_000 }).toMatch(/^data:image\/png/);
   expect(errors).toEqual([]);
@@ -766,4 +766,83 @@ test('the welcome page leaves from where it is: the stone starts its flight with
       }),
   );
   expect(hop).toBeLessThan(12);
+});
+
+test('on Friday the week’s story waits on the home page; it is read, answered and put on the shelf', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.clock.setFixedTime(new Date('2026-12-25T18:00:00'));
+  await page.addInitScript(() => {
+    const en = (day: string, time: string, words: string[], more = {}) => ({
+      id: day,
+      day,
+      time,
+      emotions: words.map((key) => ({ key, parent: key })),
+      note: '',
+      createdAt: `${day}T${time}:00.000Z`,
+      ...more,
+    });
+    if (!localStorage.getItem('daroon.v1'))
+      localStorage.setItem(
+        'daroon.v1',
+        JSON.stringify({
+          seeded: true,
+          loginDone: true,
+          keepAsked: true,
+          nightDefault: true,
+          settings: { direction: 'night' },
+          entries: [
+            en('2026-12-19', '10:00', ['نگرانی'], { scenes: ['work'] }),
+            en('2026-12-22', '23:10', ['غم'], { note: 'دلم می‌خواست یکی فقط گوش بده.' }),
+            en('2026-12-23', '20:00', ['امید'], { scenes: ['friends'] }),
+            en('2026-12-25', '09:00', ['آرامش']),
+          ],
+        }),
+      );
+  });
+  const sent: string[] = [];
+  page.on('request', (r) => sent.push(r.postData() ?? ''));
+  const errors = await open(page);
+  await expect(page.locator('.wk-story')).toContainText('از نگرانی تا آرامش');
+  await page.click('.wk-story');
+  await settle(page, 700);
+  await expect(page.locator('.st-day:not(.none)')).toHaveCount(4);
+  // a tap on the left, a swipe to the right and the arrow key each turn exactly one page
+  await page.mouse.click(60, 500);
+  await expect(page.locator('.st-page.start')).toBeVisible();
+  await expect(page.locator('.st-rail .on')).toHaveCount(2);
+  await settle(page, 400);
+  await page.mouse.move(100, 500);
+  await page.mouse.down();
+  await page.mouse.move(260, 505, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.locator('.st-page.moment .st-say')).toHaveText('«دلم می‌خواست یکی فقط گوش بده»');
+  await settle(page, 500);
+  await expect(page.locator('.st-page.moment')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.st-page.turn')).toContainText('بعد، چهارشنبه شد.');
+  await settle(page, 400);
+  await page.keyboard.press('ArrowLeft');
+  await settle(page, 400);
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('.st-ask')).toHaveText('چی باعث شد چهارشنبه فرق کنه؟');
+  await settle(page, 400);
+  await page.fill('#stLine', 'حرف زدن با دوستام');
+  await page.click('[data-act=storyKeep]');
+  await settle(page, 700);
+  // read: the home page has its week back, the shelf keeps the story, and the line is still there
+  await expect(page.locator('.wk-story')).toHaveCount(0);
+  await expect(page.locator('.week-head')).toBeVisible();
+  await page.click('.bottomnav [data-go=patterns]');
+  await settle(page, 900);
+  await page.click('.book');
+  await settle(page, 600);
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate('__daroon.ACT.storyNext()');
+    await settle(page, 260);
+  }
+  await expect(page.locator('#stLine')).toHaveValue('حرف زدن با دوستام');
+  expect(sent.join('')).not.toContain('حرف زدن');
+  expect(errors).toEqual([]);
 });

@@ -4,7 +4,11 @@ import { toast } from '../ui/toast';
 export const STORE_KEY = 'daroon.v1';
 export let DB: any = {
   entries: [],
+  /** stories written on the server, and whether it has a writer */
   stories: [],
+  storyWriter: false,
+  /** by week: { seen, line }: whether its story was read, and the line written at its end. Never sent anywhere. */
+  weeks: {},
   account: null,
   loginDone: false,
   /** the «نگهش داریم؟» sheet has been offered once (features/account.ts) */

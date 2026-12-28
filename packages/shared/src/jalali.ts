@@ -133,5 +133,9 @@ export function fmtDay(k: string, { weekday = true, year = true }: { weekday?: b
   if (year) s += ` ${fa(j.jy)}`;
   return weekday ? `${WD[wdIndex(k)]}، ${s}` : s;
 }
-export const weekRange = (ws: string): string =>
-  `${fmtDay(ws, { weekday: false, year: false })} تا ${fmtDay(keyAdd(ws, 6), { weekday: false })}`;
+export function weekRange(ws: string, year = true): string {
+  const end = keyAdd(ws, 6),
+    a = jOfKey(ws),
+    to = fmtDay(end, { weekday: false, year });
+  return `${a.jm === jOfKey(end).jm ? fa(a.jd) : fmtDay(ws, { weekday: false, year: false })} تا ${to}`;
+}

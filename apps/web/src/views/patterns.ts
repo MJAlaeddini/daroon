@@ -14,6 +14,7 @@ import {
   labelOf,
   todayKey,
   wdIndex,
+  weekRange,
   weekStart,
 } from '@daroon/shared';
 import { clamp, esc } from '../core/util';
@@ -23,7 +24,7 @@ import { S, isWide } from '../state/app';
 import { DB, dayList, visible } from '../state/store';
 import { traceImg } from '../sculpture/traces';
 import { IC } from '../ui/icons';
-import { ringGrad } from './archive';
+import { taleOf, toldWeeks, weekStone } from '../features/stories';
 import { toFeelings } from '../sculpture/engine';
 import { resolveState } from '../stone/resolve';
 
@@ -113,32 +114,19 @@ export function monthsPage() {
     newer: S.pat.mOff > 0,
   };
 }
+/** The shelf of weeks: each with its stone and its story's title; the four newest, and more on asking. */
 export function storiesRow() {
-  const tk = todayKey(),
-    ws = weekStart(tk),
-    cnt = (k) => [...Array(7)].reduce((a, _, i) => a + dayList(keyAdd(k, i)).length, 0);
-  const cands = [];
-  if (!DB.stories.some((x) => x.week === ws) && cnt(ws) >= 2) cands.push(ws);
-  const lw = keyAdd(ws, -7);
-  if (!DB.stories.some((x) => x.week === lw) && cnt(lw) >= 2) cands.push(lw);
-  const days = (w) => [...Array(7)].map((_, i) => keyAdd(w, i));
-  const fresh = cands
+  const max = S.pat.shelf || 4,
+    weeks = toldWeeks(max + 1);
+  if (!weeks.length) return '';
+  const books = weeks
+    .slice(0, max)
     .map(
       (w) =>
-        `<button class="sring new" data-act="weekStory" data-w="${w}"><span class="ring big" style="--rg:${ringGrad(days(w))}"><b>+</b></span><span>${w === ws ? 'این هفته' : 'هفته‌ی پیش'}</span></button>`,
+        `<button class="book" data-act="weekStory" data-w="${w}">${weekStone(w)}<b>${esc(taleOf(w).title)}</b><span>${w === weekStart(todayKey()) ? 'این هفته' : weekRange(w, false)}</span></button>`,
     )
     .join('');
-  const saved = DB.stories
-    .slice()
-    .sort((a, b) => (b.week < a.week ? -1 : 1))
-    .slice(0, 12)
-    .map((st) => {
-      const j = jOfKey(st.week);
-      return `<button class="sring" data-act="openStory" data-id="${st.id}"><span class="ring big" style="--rg:${ringGrad(days(st.week))}">${st.seen ? '' : '<i></i>'}</span><span>${fa(j.jd)} ${J_MONTHS[j.jm - 1]}</span></button>`;
-    })
-    .join('');
-  if (!fresh && !saved) return '';
-  return `<section class="p-sec card wide p-stories"><div class="p-sec-h"><h2>داستان‌های هفته</h2></div><div class="srow">${fresh}${saved}</div></section>`;
+  return `<section class="p-sec card wide p-stories"><div class="p-sec-h"><h2>قفسه‌ی هفته‌ها</h2>${weeks.length > max && max < 12 ? '<button class="link" data-act="storyShelf">هفته‌های قبل</button>' : ''}</div><div class="shelf">${books}</div></section>`;
 }
 /* what came up more often in one setting than elsewhere; the person says whether it rings true */
 const VERDICTS: [string, string][] = [
