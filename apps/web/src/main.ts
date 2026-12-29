@@ -2,6 +2,7 @@ import './styles/fonts.css';
 import './styles/base.css';
 import './styles/app.css';
 import './styles/auth.css';
+import './styles/web.css';
 import './events';
 import { loadAuthConfig, pullStories, refreshAvatar, sessionExpired } from './features/account';
 import { onSessionExpired, onSynced, startSync } from './features/sync';

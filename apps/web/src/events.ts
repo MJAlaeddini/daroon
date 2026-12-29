@@ -12,14 +12,16 @@ import { FLOW, S, isWide, newDraft, syncEngine } from './state/app';
 import { DB } from './state/store';
 import { selectDay } from './ui/day-select';
 import { IC } from './ui/icons';
+import { flowKey } from './ui/keys';
 import { TAB, go, refreshArchive, refreshExplore, refreshStone, renderView } from './ui/render';
 import { wordColours } from './views/explore';
 import { armDiscard } from './views/reflect';
-import { closeSheet, refreshArchiveSelOnly } from './ui/sheets';
+import { closeSheet, leaveBeside, refreshArchiveSelOnly } from './ui/sheets';
 import { applyTheme, themeChanged } from './ui/theme';
 
 /* ═════════════════════════ events ═════════════════════════ */
 document.addEventListener('click', (e: any) => {
+  leaveBeside(e.target);
   const a = e.target.closest('[data-act]');
   if (a && !a.disabled) {
     const f = ACT[a.dataset.act];
@@ -157,6 +159,10 @@ document.addEventListener('keydown', (e: any) => {
       return;
     }
   }
+  if (flowKey(e)) {
+    e.preventDefault();
+    return;
+  }
   if (S.story && S.story.st) {
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
@@ -172,6 +178,7 @@ document.addEventListener('keydown', (e: any) => {
   const cell = e.target.closest && e.target.closest('#calGrid [data-day]');
   if (cell && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) {
     e.preventDefault();
+    leaveBeside(cell);
     const k = cell.dataset.day,
       wk = S.arch.mode === 'week';
     const step = { ArrowLeft: 1, ArrowRight: -1, ArrowUp: -7, ArrowDown: 7, Home: -wdIndex(k), End: 6 - wdIndex(k) }[

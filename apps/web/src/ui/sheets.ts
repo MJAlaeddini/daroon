@@ -4,7 +4,7 @@ import { $, esc } from '../core/util';
 import { accountName, authCfg, avatarHTML } from '../features/account';
 import { mqReduce, reduced } from '../sculpture/engine';
 import { Stage, grow, pickAnchor, usingGL } from '../stage/stage';
-import { S, syncEngine } from '../state/app';
+import { S, isDesk, syncEngine } from '../state/app';
 import { DB, dayList, visible } from '../state/store';
 import { IC } from './icons';
 import { buildLabel } from '../build';
@@ -15,8 +15,10 @@ import { dayDetailHTML, entryDetailHTML, monthHTML, weekHTML } from '../views/ar
 export function openSheet(kind: string, html: string, label?: string) {
   S.sheet = kind;
   const L = $('#layer');
+  // on a computer a check-in takes the panel beside the calendar, and the calendar stays in use
+  const beside = kind === 'entry' && S.view === 'archive' && isDesk();
   L.classList.remove('out');
-  L.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${label}"><span class="grab" aria-hidden="true"></span>${html}</div>`;
+  L.innerHTML = `<div class="scrim" data-act="closeSheet"></div><div class="sheet${beside ? ' beside' : ''}" role="dialog" aria-modal="${!beside}" aria-label="${label}"><span class="grab" aria-hidden="true"></span>${html}</div>`;
   S.sheetReturn = document.activeElement;
   syncEngine();
   requestAnimationFrame(() => {
@@ -136,7 +138,10 @@ export function closeSheet(instant = false) {
   S.entry = null;
   S.entFrom = null;
   S.confirmDel = null;
+  const leaving = L.querySelector('.sheet');
   const done = () => {
+    // another sheet may have opened meanwhile; it stays
+    if (leaving && !leaving.isConnected) return;
     L.innerHTML = '';
     L.classList.remove('out');
   };
@@ -151,6 +156,10 @@ export function closeSheet(instant = false) {
   requestAnimationFrame(pickAnchor);
   if (S.view === 'archive' && !instant) refreshArchiveSelOnly();
   S.sheetReturn && S.sheetReturn.focus && S.sheetReturn.focus({ preventScroll: true });
+}
+/** A check-in in the panel beside the calendar goes as soon as anything else on the page is used. */
+export function leaveBeside(to: Element) {
+  if (S.sheet === 'entry' && !to.closest('#layer, #toast') && $('#layer .sheet.beside')) closeSheet();
 }
 export function refreshArchiveSelOnly() {
   const cal = $('#archCal');
