@@ -142,17 +142,85 @@ test('going back or saving while it listens closes the microphone and keeps what
   expect(await mics(page)).toEqual(['ended', 'ended']);
 });
 
-test('the model is asked for before it is downloaded; without it the note is written as ever', async ({ page }) => {
+/** Answers for the model's files with empty bytes of the right size that pass the check, once `open` is called. */
+async function fakeFiles(page: Page) {
+  let open = () => {};
+  const gate = new Promise<void>((ok) => (open = ok));
+  await page.addInitScript((list: Record<string, { size: number; sha256: string }>) => {
+    const real = crypto.subtle.digest.bind(crypto.subtle);
+    crypto.subtle.digest = async (a, d) => {
+      const f = Object.values(list).find((x) => x.size === d.byteLength);
+      return f ? Uint8Array.from(f.sha256.match(/../g)!, (h) => parseInt(h, 16)).buffer : real(a, d);
+    };
+  }, files);
+  await page.route('**/voice/**', async (r) => {
+    await gate;
+    const name = r.request().url().split('/').pop()!;
+    await r.fulfill({ contentType: 'application/octet-stream', body: Buffer.alloc(files[name].size) });
+  });
+  return open;
+}
+
+test('the first tap opens a sheet: what it needs, how far it is, and then the voice', async ({ page }) => {
+  const arrive = await fakeFiles(page);
+  await toNote(page, false);
+  const sheet = page.locator('#layer .sheet'),
+    title = sheet.locator('h2');
+  await page.click('.mic');
+  await expect(title).toHaveText('یه بار آماده می‌شم');
+  await expect(sheet).toContainText('۳۹ مگابایت');
+  await settle(page, 600);
+  const tall = await sheet.evaluate((e: HTMLElement) => e.offsetHeight);
+  // «بعداً» leaves everything as it was
+  await sheet.getByText('بعداً').click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('button.mic')).toBeFocused();
+  // it goes on while the note is written, and the microphone brings it back
+  await page.click('button.mic');
+  await sheet.getByText('آماده شو').click();
+  await expect(title).toHaveText('دارم آماده می‌شم…');
+  await expect(sheet).toContainText('۰ از ۳۹ مگابایت');
+  await sheet.getByText('تا اون موقع می‌نویسم').click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('button.mic.getting')).toBeVisible();
+  await page.fill('#noteInput', 'امروز خسته‌ام.');
+  await page.click('button.mic');
+  await expect(title).toHaveText('دارم آماده می‌شم…');
+  arrive();
+  await expect(title).toHaveText('آماده‌ام');
+  expect(await sheet.evaluate((e: HTMLElement) => e.offsetHeight)).toBe(tall);
+  await sheet.getByText('شروع کن').click();
+  await expect(page.locator('.duo.live')).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('.say .vw')).toHaveCount(10);
+  await page.click('[data-act=voiceDone]');
+  expect(await note(page)).toBe(`امروز خسته‌ام. ${SAID}`);
+});
+
+test('the voice gets ready while the note is written, and the line under the question says so', async ({ page }) => {
+  const arrive = await fakeFiles(page);
+  await toNote(page, false);
+  await page.click('.mic');
+  await page.click('[data-act=voiceGet]');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#layer .sheet')).toHaveCount(0);
+  arrive();
+  await expect(page.locator('.r-hint')).toHaveText('آماده‌ام؛ بزن روی میکروفون و بگو.');
+  await expect(page.locator('.mic.getting')).toHaveCount(0);
+  await page.click('.mic');
+  await expect(page.locator('.duo.live')).toBeVisible();
+});
+
+test('a download that fails says so in the sheet, and the note is written as ever', async ({ page }) => {
   await page.route('**/voice/**', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
   await toNote(page, false);
   await page.click('.mic');
-  await expect(page.locator('.r-hint')).toContainText('۳۹ مگابایت');
-  await page.click('[data-act=voiceCancel]');
-  await expect(page.locator('.r-q')).toHaveText('یه خط بنویسی؟');
-  await page.click('.mic');
   await page.click('[data-act=voiceGet]');
-  await expect(page.locator('#toast')).toContainText('دانلود کامل نشد');
-  await expect(page.locator('.mic.getting')).toHaveCount(0);
+  await expect(page.locator('#layer h2')).toHaveText('کامل نشد');
+  await expect(page.locator('#layer [data-act=voiceGet]')).toHaveText('دوباره');
+  await page.locator('#layer').getByText('بعداً').click();
+  await expect(page.locator('#layer .sheet')).toHaveCount(0);
+  await expect(page.locator('.r-q')).toHaveText('می‌خوای ازش بگی؟');
   await page.fill('#noteInput', 'یه خط');
   await page.click('.r-acts .primary');
   await settle(page, 1200);

@@ -18,7 +18,7 @@ import { S } from '../state/app';
 import { DB } from '../state/store';
 import { duo } from '../ui/duo';
 import { IC } from '../ui/icons';
-import { voiceButton, voiceHint, voiceWords } from '../ui/voice';
+import { NOTE_ASK, voiceButton, voiceHint, voiceWords } from '../ui/voice';
 import { wordVars } from './explore';
 
 /* ═════════════════════════ the check-in, step by step ═════════════════════════
@@ -122,7 +122,7 @@ function stepBody(step: Step): string {
       <p class="r-fine">هر بار فقط یه سؤال؛ کم‌کم تصویر کامل‌تر می‌شه.</p>
       ${acts('رد شو', 'rSkip')}`;
   }
-  return `<h1 class="r-q" tabindex="-1" data-autofocus>یه خط بنویسی؟</h1>
+  return `<h1 class="r-q" tabindex="-1" data-autofocus>${NOTE_ASK}</h1>
     <p class="r-hint">${voiceHint()}</p>
     <div class="note r-note"><label class="vh" for="noteInput">یادداشت</label>
       <div class="n-box"><textarea id="noteInput" rows="1" placeholder="امروز…">${esc(d.note)}</textarea>${voiceButton()}</div>

@@ -32,11 +32,14 @@ export async function haveFiles(): Promise<boolean> {
 }
 
 const GIVE_UP = 99;
+/** What has arrived of a file so far: a download that gave up goes on from there the next time. */
+const held = new Map<Name, Uint8Array<ArrayBuffer>[]>();
 /** One file, going on from where it stopped when the connection drops. */
 async function fetchFile(name: Name, got: (bytes: number) => void): Promise<Blob> {
   const { size, sha256 } = list.files[name];
-  let parts: Uint8Array<ArrayBuffer>[] = [],
-    n = 0;
+  let parts = held.get(name) ?? [],
+    n = parts.reduce((x, p) => x + p.length, 0);
+  held.set(name, parts);
   for (let tries = 0; n < size; tries++) {
     try {
       const r = await fetch(fileUrl(name), n ? { headers: { range: `bytes=${n}-` } } : {});
@@ -45,7 +48,7 @@ async function fetchFile(name: Name, got: (bytes: number) => void): Promise<Blob
       if (/html/.test(r.headers.get('content-type') ?? '')) tries = GIVE_UP;
       if (tries === GIVE_UP) throw new Error('no voice files on this server');
       if (n && r.status !== 206) {
-        parts = [];
+        held.set(name, (parts = []));
         n = 0;
       }
       const reader = r.body.getReader();
@@ -57,10 +60,12 @@ async function fetchFile(name: Name, got: (bytes: number) => void): Promise<Blob
       if (n !== size) throw new Error('voice file cut short');
     } catch (e) {
       // a page in place of the file (a server without it) is longer or shorter for good; a dropped line is not
+      if (n > size) held.delete(name);
       if (tries >= 4 || n > size) throw e;
       await new Promise((ok) => setTimeout(ok, 800 * 2 ** tries));
     }
   }
+  held.delete(name);
   const blob = new Blob(parts),
     hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())),
     hex = [...hash].map((b) => b.toString(16).padStart(2, '0')).join('');
