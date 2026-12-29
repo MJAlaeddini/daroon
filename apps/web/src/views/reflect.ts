@@ -16,6 +16,7 @@ import { $, esc } from '../core/util';
 import { cvars, palFor } from '../domain/lexicon';
 import { S } from '../state/app';
 import { DB } from '../state/store';
+import { duo } from '../ui/duo';
 import { IC } from '../ui/icons';
 import { wordVars } from './explore';
 
@@ -84,9 +85,9 @@ function rowsHTML(): string {
   }</div>`;
 }
 
-/** The step's main choice, and under it the way to save right here. */
-function acts(main: string, save = S.editing ? 'ذخیره کن' : 'تا همین‌جا کافیه'): string {
-  return `<div class="acts r-acts">${main}<button class="quiet r-save" data-act="save">${save}</button></div>`;
+/** The step's main choice, and beside it the way to save right here. */
+function acts(label: string, act: string, save = S.editing ? 'ذخیره کن' : 'تا همین‌جا کافیه'): string {
+  return `<div class="acts r-acts">${duo({ label: save, act: 'save' }, { label, act })}</div>`;
 }
 
 function stepBody(step: Step): string {
@@ -95,7 +96,7 @@ function stepBody(step: Step): string {
     return `<h1 class="r-q" tabindex="-1" data-autofocus>${d.items.length > 1 ? 'هر کدوم چقدر پررنگ بود؟' : 'چقدر پررنگ بود؟'}</h1>
       ${d.context ? `<p class="r-ctx">${esc(d.context.name)}: ${esc(d.context.value)} · از جواب‌های خودت</p>` : ''}
       ${rowsHTML()}
-      ${acts('<button class="primary" data-act="rNext">بعدی</button>')}`;
+      ${acts('بعدی', 'rNext')}`;
   }
   if (step === 'where')
     return `${capsules()}
@@ -105,7 +106,7 @@ function stepBody(step: Step): string {
         (s) =>
           `<button class="chip" data-act="scene" data-s="${s}" aria-pressed="${d.scenes.includes(s)}">${SCENES[s]}</button>`,
       ).join('')}</div>
-      ${acts('<button class="primary" data-act="rNext">بعدی</button>')}`;
+      ${acts('بعدی', 'rNext')}`;
   if (step === 'ask') {
     const q = askQ(),
       lead = d.scenes.length && q === 'heard' ? `${SCENE_AT[d.scenes[0]]}، ` : '';
@@ -118,7 +119,7 @@ function stepBody(step: Step): string {
         )
         .join('')}</div>
       <p class="r-fine">هر بار فقط یه سؤال؛ کم‌کم تصویر کامل‌تر می‌شه.</p>
-      ${acts('<button class="quiet" data-act="rSkip">نمی‌خوام بگم</button>')}`;
+      ${acts('رد شو', 'rSkip')}`;
   }
   return `<h1 class="r-q" tabindex="-1" data-autofocus>یه خط بنویسی؟</h1>
     <p class="r-hint">هرچی اومد تو ذهنت؛ یه کلمه هم کافیه.</p>
@@ -128,7 +129,7 @@ function stepBody(step: Step): string {
     <div class="r-starters" role="group" aria-label="شروع جمله">${NOTE_STARTERS.map(
       (t) => `<button class="chip" data-act="noteStart" data-t="${t}">${t}…</button>`,
     ).join('')}</div>
-    ${acts(`<button class="primary" data-act="save">${S.editing ? 'ذخیره‌ی تغییرات' : 'ثبت در ردپای من'}</button>`, 'نه، همین بسه')}`;
+    ${acts(S.editing ? 'ذخیره کن' : 'ثبت کن', 'save', 'نه، همین بسه')}`;
 }
 
 /** The round glass button at the start of a check-in's header. */

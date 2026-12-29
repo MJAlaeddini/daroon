@@ -3,6 +3,7 @@ import { esc } from '../core/util';
 import { Q1, Q2 } from '../domain/guide';
 import { cvars } from '../domain/lexicon';
 import { S } from '../state/app';
+import { duo } from '../ui/duo';
 import { glyph } from '../ui/glyph';
 import { customHTML } from './explore';
 import { backButton, progressBar } from './reflect';
@@ -50,12 +51,12 @@ export function guideBody() {
           : ''
       }
       <div class="alt"><button class="link" data-act="noneFit">هیچ‌کدوم نیست</button>${!S.customOpen && n < 3 ? '<button class="link" data-act="openCustom">با کلمه‌ی خودم بگم</button>' : ''}<button class="link" data-act="toExplore">همه‌ی کلمه‌ها</button></div>
-      <div class="acts"><button class="quiet" data-act="exitFlow">ثبت نکن</button><button class="primary" data-act="toReflect" ${n || body ? '' : 'disabled'}>${!n && body ? 'همین حس جسمی رو ثبت کن' : 'ادامه'}</button></div>`;
+      <div class="acts">${duo({ label: 'ثبت نکن', act: 'exitFlow' }, { label: 'بعدی', act: 'toReflect', attrs: n || body ? '' : 'disabled' })}</div>`;
   }
   return `<h1 class="q" tabindex="-1" data-autofocus>اشکالی نداره که هنوز اسمی نداره.</h1>
     <p class="q-sub">یه حال بی‌نام هم ارزش ثبت شدن داره. هر وقت خواستی، می‌شه دوباره سراغش اومد.</p>
     <ol class="stones"><li style="--i:0"><button class="stone em" data-act="saveUnnamed"><span class="dot"></span><span>همین حال بی‌نام رو ثبت کنم</span></button></li>
       <li style="--i:1"><button class="stone" data-act="writeUnnamed"><span class="dot"></span><span>یه جمله درباره‌ش بنویسم</span></button></li>
       <li style="--i:2"><button class="stone" data-act="toExplore"><span class="dot"></span><span>بین همه‌ی کلمه‌ها بگردم</span></button></li></ol>
-    <div class="acts"><button class="quiet" data-act="exitFlow">الان نه؛ بیرون برو</button></div>`;
+    <div class="acts">${duo({ label: 'الان نه؛ بیرون برو', act: 'exitFlow' })}</div>`;
 }

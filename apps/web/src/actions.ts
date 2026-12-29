@@ -261,7 +261,6 @@ export const ACT = {
       body = S.guide.q1 === 'body',
       p = $('#gbody .acts .primary');
     p.disabled = !(n || body);
-    p.textContent = !n && body ? 'همین حس جسمی رو ثبت کن' : 'ادامه';
     syncEngine();
   },
   noneFit() {
