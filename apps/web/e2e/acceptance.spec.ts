@@ -5,6 +5,7 @@ const SIZES = [
   { name: 'phone', width: 390, height: 844, scheme: 'light' as const },
   { name: 'small phone', width: 360, height: 740, scheme: 'dark' as const },
   { name: 'tablet', width: 768, height: 1024, scheme: 'light' as const },
+  { name: 'tablet on its side', width: 1180, height: 820, scheme: 'dark' as const },
   { name: 'desktop', width: 1440, height: 900, scheme: 'dark' as const },
 ];
 

@@ -1,6 +1,6 @@
 /**
  * The chosen one of a group glides to its new place instead of jumping there: the thumb of a segmented control, the
- * bottom nav's capsule, the light under the chosen day's stone in the week and in the month. On the way it stretches a little toward
+ * nav's capsule at the bottom or top, the light under the chosen day's stone in the week and in the month. On the way it stretches a little toward
  * where it is going and then settles, like a drop of liquid.
  *
  * The capsule is the chosen item's `::before`. Positions are remembered relative to the group, so the glide also
@@ -41,6 +41,7 @@ const GROUPS: Group[] = [
       ((g.firstElementChild as HTMLElement | null)?.dataset.id || ''),
   },
   { group: '.bn-in', item: '[aria-current="page"]', key: () => 'nav', then: nudgeIcon },
+  { group: '.topnav', item: '[aria-current="page"]', key: () => 'topnav' },
   {
     group: '.wribbon',
     item: '.is-sel .aura',

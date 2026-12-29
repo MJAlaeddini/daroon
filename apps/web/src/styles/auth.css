@@ -221,6 +221,22 @@
 :root.kb-up .sheet {
   padding-bottom: 8px;
 }
+/* a field that takes the focus comes to rest above the button that waits at the foot */
+:root.kb-up .sheet-scroll.auth {
+  scroll-padding-bottom: 72px;
+}
+/* a tablet on its side has little left above its keyboard: the panel takes all of it and the form sits closer */
+@media (min-width: 700px) and (max-height: 900px) {
+  :root.kb-up .sheet {
+    max-height: calc(100dvh - var(--kb, 0px) - 16px);
+    padding-top: 0;
+  }
+  :root.kb-up .authform .inp,
+  :root.kb-up .authform .primary {
+    min-height: 48px;
+    height: 48px;
+  }
+}
 .gsi {
   display: flex;
   justify-content: center;

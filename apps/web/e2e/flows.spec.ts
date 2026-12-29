@@ -655,36 +655,51 @@ test('the stone changes size smoothly between the steps, both ways', async ({ pa
   }
 });
 
-test('going on is the same capsule in the same place, from the first word to the saved screen', async ({ page }) => {
-  await page.setViewportSize({ width: 393, height: 852 });
-  await open(page);
-  await page.click('[data-act=loginSkip]');
-  await settle(page, 1300);
-  await page.click('[data-act=startA]');
-  await settle(page, 1500);
-  const capsule = () =>
-    page.$$eval('.duo, .duo > *', (l) =>
-      // the last one on the page: the saved screen opens over the step it came from
-      l.slice(-3).map((e) => {
-        const r = e.getBoundingClientRect(),
-          s = getComputedStyle(e);
-        return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), s.backgroundColor];
-      }),
-    );
-  await tap(page, '.word[data-key="غم"]');
-  await settle(page, 1200);
-  // away from the capsule, so no piece is lit by the pointer
-  await page.mouse.move(5, 400);
-  await settle(page, 300);
-  const first = await capsule();
-  expect(first).toHaveLength(3);
-  for (const label of ['بعدی', 'بعدی', 'رد شو', 'ثبت کن', 'تمام']) {
-    await page.$$eval('.duo > .primary', (l) => (l[l.length - 1] as HTMLElement).click());
-    await settle(page, label === 'تمام' ? 3600 : 1700); // the page's own entrance is over
-    await expect(page.locator('.duo > .primary').last()).toHaveText(label);
-    expect(await capsule(), label).toEqual(first);
-  }
-});
+for (const at of [
+  { name: 'a phone', width: 393, height: 852 },
+  { name: 'a tablet upright', width: 820, height: 1180 },
+  { name: 'a tablet on its side', width: 1180, height: 820 },
+])
+  test(`going on is the same capsule in the same place, from the first word to the saved screen: ${at.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: at.width, height: at.height });
+    await open(page);
+    await page.click('[data-act=loginSkip]');
+    await settle(page, 1300);
+    await page.click('[data-act=startA]');
+    await settle(page, 1500);
+    // one bar at a time: the site's own steps aside for the check-in's
+    await expect(page.locator('.brand')).toBeHidden();
+    await expect(page.locator('.topnav')).toBeHidden();
+    await expect(page.locator('.tb-flow .fh-btn').first()).toBeVisible();
+    const capsule = () =>
+      page.$$eval('.duo, .duo > *', (l) =>
+        // the last one on the page: the saved screen opens over the step it came from
+        l.slice(-3).map((e) => {
+          const r = e.getBoundingClientRect(),
+            s = getComputedStyle(e);
+          return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), s.backgroundColor];
+        }),
+      );
+    await tap(page, '.word[data-key="غم"]');
+    await settle(page, 1200);
+    // away from the capsule, so no piece is lit by the pointer
+    await page.mouse.move(5, 400);
+    await settle(page, 300);
+    const first = await capsule();
+    expect(first).toHaveLength(3);
+    for (const label of ['بعدی', 'بعدی', 'رد شو', 'ثبت کن', 'تمام']) {
+      await page.$$eval('.duo > .primary', (l) => (l[l.length - 1] as HTMLElement).click());
+      await settle(page, label === 'تمام' ? 3600 : 1700); // the page's own entrance is over
+      await expect(page.locator('.duo > .primary').last()).toHaveText(label);
+      // on its side the saved screen has no two halves: its capsule keeps the height and stands in the middle
+      const now = await capsule(),
+        place = (l: typeof now) =>
+          l.map(([x, ...rest]) => (label === 'تمام' && at.width > at.height ? rest : [x, ...rest]));
+      expect(place(now), label).toEqual(place(first));
+    }
+  });
 
 test('no stone reaches out of its own space, whatever its shape', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
