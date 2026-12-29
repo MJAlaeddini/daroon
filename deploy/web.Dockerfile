@@ -15,6 +15,13 @@ ARG BUILD_ID=
 ENV BUILD_ID=$BUILD_ID
 RUN pnpm --filter @daroon/web build
 
+# the speech engine and its Persian model (39 MB, pinned and checked); fetched again only when voice-files.json changes
+FROM node:22-alpine AS voice
+WORKDIR /web
+COPY apps/web/voice-files.json ./
+COPY apps/web/scripts/voice-files.mjs scripts/
+RUN node scripts/voice-files.mjs /voice
+
 # the reasoning tree at /fiqh/: a separate app with no dependency on Daroon, built on its own
 FROM node:22-alpine AS fiqh
 WORKDIR /repo
@@ -28,6 +35,7 @@ RUN pnpm --filter fiqh-tree build
 FROM caddy:2-alpine
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /repo/apps/web/dist /srv
+COPY --from=voice /voice /srv/voice
 COPY --from=fiqh /repo/apps/fiqh/dist /srv-fiqh
 # a broken Caddyfile would take the whole site down: fail the image build instead
 RUN SITE_ADDRESS=:80 ACME_EMAIL=ci@example.com caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

@@ -42,10 +42,12 @@ import { breatheIn, breatheOut } from './features/breath';
 import { monthsPage, shownPatterns } from './views/patterns';
 import { STEPS, armDiscard, reflectBody, reflectProgress, vReflect } from './views/reflect';
 import { haptic } from './ui/haptics';
+import { fitNote, settleVoice, voiceAct } from './ui/voice';
 
 /** Move to a step of the check-in. The question leaves to the side it came from, then the stone flies to its next size as
     the new question arrives from the other side; going back mirrors both. The buttons keep their place throughout. */
 export function goStep(n: number) {
+  settleVoice();
   const d = S.draft,
     was = d.step;
   d.note = $('#noteInput')?.value ?? d.note;
@@ -66,6 +68,7 @@ function showStep(body: HTMLElement, grid: HTMLElement) {
   body.classList.remove('out');
   body.classList.add('swap');
   flyToAnchor(560);
+  fitNote();
   const prog = $('.r-prog');
   if (prog) prog.outerHTML = reflectProgress();
   const backBtn = $('[data-act="rBack"]');
@@ -342,6 +345,7 @@ export const ACT = {
     const v = t.value.replace(/\s+$/, '');
     t.value = `${v}${v ? '\n' : ''}${el.dataset.t} `;
     S.draft.note = t.value;
+    fitNote();
     t.focus();
     t.setSelectionRange(t.value.length, t.value.length);
     haptic(6);
@@ -377,6 +381,7 @@ export const ACT = {
     $$('[data-act="scene"]').forEach((b) => b.setAttribute('aria-pressed', String(on.includes(b.dataset.s))));
   },
   changeWords() {
+    settleVoice();
     S.draft.note = $('#noteInput')?.value ?? S.draft.note;
     S.prev = S.prev.filter((v) => v !== 'explore');
     S.prev.push('reflect');
@@ -384,11 +389,25 @@ export const ACT = {
     S.customOpen = false;
     renderView();
   },
+  voice() {
+    void voiceAct.start();
+  },
+  voiceGet() {
+    voiceAct.get();
+  },
+  voiceCancel() {
+    voiceAct.cancel();
+  },
+  voiceDone() {
+    void voiceAct.finish();
+  },
   save() {
+    settleVoice();
     saveDraft();
   },
   /* closing loses the check-in; with something written in it, the first touch asks */
   discard() {
+    settleVoice();
     const v = ($('#noteInput')?.value ?? S.draft.note).trim();
     if (v && !S.discardArm) {
       S.draft.note = $('#noteInput')?.value ?? S.draft.note;

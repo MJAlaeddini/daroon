@@ -9,3 +9,6 @@ playwright-report
 *.log
 .DS_Store
 .pgdata
+
+# the speech engine and its model (apps/web/scripts/voice-files.mjs)
+apps/web/public/voice

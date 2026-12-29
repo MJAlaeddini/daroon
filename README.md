@@ -41,8 +41,17 @@ Without `SMTP_URL`, login codes are printed to the API console instead of being 
 | `pnpm test:e2e`                         | Browser tests: acceptance, parity with the prototype, flows |
 | `pnpm --filter @daroon/api db:generate` | Generate a migration after changing `schema.ts`             |
 
+## Voice
+
+The note can be spoken. Speech is recognised on the device by [tinyasr](https://github.com/dkaraush/tinyasr) in WebAssembly; the first use downloads its Persian model (39 MB) from Daroon's own server. For local development fetch the files once with `node apps/web/scripts/voice-files.mjs`. A microphone needs HTTPS or localhost.
+
 ## Privacy, plainly
 
 - Notes are never stored on the server. When a weekly story is written, that week's notes are sent for that one request only.
+- What is said into the microphone is turned into text on the device; sound is neither kept nor sent.
 - Login codes are stored only as hashes, and sessions live in an httpOnly cookie.
 - Deleting the account removes everything on the server, and a full export is always available.
+
+## Licence
+
+Daroon's code is free software under the [GNU General Public License, version 3 or later](LICENSE), as its speech engine and model (tinyasr) are. The stones' paintings and the logo are not part of that licence.

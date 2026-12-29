@@ -85,7 +85,7 @@ HTTPS_BIND=127.0.0.1:8443
 
 Then open the port (`sudo ufw allow 8080/tcp`, and in your provider's firewall if it has one) and visit `http://SERVER_IP:8080`. Everything runs in its own containers, volumes and directory; the existing site is not touched.
 
-Limits of this mode, since there is no HTTPS: passwords, login codes and the session cookie travel unencrypted, the app cannot be installed or work offline (browsers allow service workers only over HTTPS), and Google sign-in is unavailable. Use it for trying things out; for real use move to a subdomain with HTTPS — either Mode A, or keep this port and add a block for the subdomain to the existing web server that proxies to `http://127.0.0.1:8080` (then set `APP_ORIGIN=https://SUBDOMAIN`, `COOKIE_SECURE=true`, and `HTTP_BIND=127.0.0.1:8080`). Caddy obtains the HTTPS certificate from Let's Encrypt itself; ports 80 and 443 must be open.
+Limits of this mode, since there is no HTTPS: passwords, login codes and the session cookie travel unencrypted, the app cannot be installed or work offline (browsers allow service workers only over HTTPS), the note cannot be spoken (the same goes for microphones, so its button stays hidden), and Google sign-in is unavailable. Use it for trying things out; for real use move to a subdomain with HTTPS — either Mode A, or keep this port and add a block for the subdomain to the existing web server that proxies to `http://127.0.0.1:8080` (then set `APP_ORIGIN=https://SUBDOMAIN`, `COOKIE_SECURE=true`, and `HTTP_BIND=127.0.0.1:8080`). Caddy obtains the HTTPS certificate from Let's Encrypt itself; ports 80 and 443 must be open.
 
 ## Moving to your own domain (HTTPS)
 
@@ -122,6 +122,10 @@ rm ~/.ssh/gha_deploy ~/.ssh/gha_deploy.pub
 ```
 
 The `command=` prefix means this key can run the update and nothing else, even if it leaks. Then in GitHub: repository → **Settings → Secrets and variables → Actions → New repository secret**, add `DEPLOY_HOST` (server address), `DEPLOY_USER` (e.g. `root`), `DEPLOY_KEY` (the whole private key, including the BEGIN/END lines) and, if SSH is not on port 22, `DEPLOY_PORT`.
+
+## The speech files
+
+The web image contains the speech engine and its Persian model (`apps/web/voice-files.json`: a pinned commit, sizes and checksums). The build fetches them from `raw.githubusercontent.com` once and keeps them in Docker's build cache; if that fails, the build stops and the running app stays as it is. Phones download them from this server (39 MB, once per device), so a busy day means some traffic.
 
 ## Updating
 
