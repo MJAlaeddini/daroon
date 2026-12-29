@@ -659,6 +659,8 @@ for (const at of [
   { name: 'a phone', width: 393, height: 852 },
   { name: 'a tablet upright', width: 820, height: 1180 },
   { name: 'a tablet on its side', width: 1180, height: 820 },
+  { name: 'a laptop', width: 1440, height: 900 },
+  { name: 'a large monitor', width: 1920, height: 1080 },
 ])
   test(`going on is the same capsule in the same place, from the first word to the saved screen: ${at.name}`, async ({
     page,
@@ -921,4 +923,120 @@ test('on Friday the week’s story waits on the home page; it is read, answered 
   await expect(page.locator('#stLine')).toHaveValue('حرف زدن با دوستام');
   expect(sent.join('')).not.toContain('حرف زدن');
   expect(errors).toEqual([]);
+});
+
+test('on a computer a check-in opens beside the calendar, which stays in use', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 900);
+  // the past day with the most sample check-ins, in the month's view
+  const day = await page.evaluate(() => {
+    const D = (window as any).__daroon,
+      c = new Map<string, number>();
+    for (const e of D.DB.entries) if (!e.deletedAt && e.day <= D.todayKey()) c.set(e.day, (c.get(e.day) || 0) + 1);
+    const d = [...c.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    Object.assign(D.S.arch, { mode: 'month', sel: d, cursor: d });
+    D.go('archive', { push: false });
+    return d;
+  });
+  await settle(page, 1500);
+  const box = (sel: string) =>
+    page.$eval(sel, (e) => {
+      const r = e.getBoundingClientRect();
+      return [r.x, r.y, r.width, r.height].map(Math.round);
+    });
+  const panel = await box('#archDetail');
+  await page.click('#archDetail .ent-card >> nth=0', { position: { x: 120, y: 20 } });
+  await settle(page, 900);
+  // it lies exactly over the day's panel, and the calendar is not covered
+  expect(await box('#layer .sheet.beside')).toEqual(panel);
+  await expect(page.locator('#layer .scrim')).toBeHidden();
+  // a click on another day puts it away and chooses that day
+  const other = await page.$$eval(
+    '#calGrid [data-day]',
+    (l, d) => (l.find((x) => (x as HTMLElement).dataset.day !== d) as HTMLElement).dataset.day,
+    day,
+  );
+  await page.click(`#calGrid [data-day="${other}"]`);
+  await settle(page, 700);
+  expect(await page.evaluate('[__daroon.S.sheet, __daroon.S.arch.sel]')).toEqual([null, other]);
+  await expect(page.locator('#layer .sheet')).toHaveCount(0);
+  // a sheet opened from the top bar takes its place, and stays
+  await page.click(`#calGrid [data-day="${day}"]`);
+  await settle(page, 500);
+  await page.click('#archDetail .ent-card >> nth=0', { position: { x: 120, y: 20 } });
+  await settle(page, 700);
+  await page.click('.topbar [data-act=openSettings]');
+  await settle(page, 700);
+  await expect(page.locator('#layer .sheet:not(.beside) .set')).toBeVisible();
+});
+
+test('a check-in can be made from the keyboard: Enter goes on, Esc goes back, a number answers', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 1300);
+  const at = () => page.evaluate('[__daroon.S.view, __daroon.S.draft.step]');
+  const key = async (k: string, ms = 1500) => {
+    await page.keyboard.press(k);
+    await settle(page, ms);
+  };
+  await page.click('[data-act=startB]');
+  await settle(page, 1500);
+  await key('1');
+  expect(await page.evaluate('__daroon.S.guide.step')).toBe('q2');
+  // a Persian keyboard writes its own digits
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: '۱', bubbles: true })));
+  await settle(page, 1500);
+  expect(await page.evaluate('__daroon.S.guide.step')).toBe('sug');
+  await key('Enter'); // nothing chosen yet: nowhere to go
+  expect((await at())[0]).toBe('guide');
+  await key('2', 600);
+  expect(await page.locator('.sug[aria-pressed=true]').count()).toBe(1);
+  await key('Enter');
+  expect(await at()).toEqual(['reflect', 0]);
+  await key('Enter');
+  expect(await at()).toEqual(['reflect', 1]);
+  await key('Escape');
+  expect(await at()).toEqual(['reflect', 0]);
+  // two presses in a row are one step
+  await page.keyboard.press('Enter');
+  await key('Enter');
+  expect(await at()).toEqual(['reflect', 1]);
+  // a button reached with Tab keeps its own Enter
+  const chip = page.locator('.r-chips .chip').first();
+  for (let i = 0; i < 12 && !(await chip.evaluate((e) => e === document.activeElement)); i++)
+    await page.keyboard.press('Tab');
+  await key('Enter', 600);
+  expect(await at()).toEqual(['reflect', 1]);
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.click(5, 450);
+  await key('Enter');
+  await key('Enter');
+  // the note keeps Enter for a new line, numbers for its text, and Esc only leaves the field
+  await page.fill('#noteInput', 'یک');
+  await key('Enter', 300);
+  await key('1', 300);
+  expect(await page.inputValue('#noteInput')).toBe('یک\n1');
+  await key('Escape', 300);
+  expect(await at()).toEqual(['reflect', 3]);
+  // «پاک بشه؟» is answered first: Esc takes it back, and nothing is lost
+  await page.click('.tb-flow .r-close');
+  await expect(page.locator('.r-close.armed')).toHaveCount(1);
+  await key('Escape', 500);
+  await expect(page.locator('.r-close.armed')).toHaveCount(0);
+  expect(await at()).toEqual(['reflect', 3]);
+  await key('Enter', 3600);
+  await expect(page.locator('.done')).toBeVisible();
+  await key('Enter', 1200);
+  await expect(page.locator('.done')).toHaveCount(0);
+});
+
+test.describe('a large tablet on its side', () => {
+  test.use({ viewport: { width: 1366, height: 1024 }, hasTouch: true, isMobile: true });
+  test('keeps the tablet’s layout: the computer’s is for a pointer that can hover', async ({ page }) => {
+    await open(page);
+    expect(await page.$eval('.login', (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(1);
+  });
 });

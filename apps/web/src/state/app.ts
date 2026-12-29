@@ -93,6 +93,8 @@ export const S: AppState = {
   discardArm: false,
 };
 export const isWide = () => matchMedia('(min-width: 700px)').matches;
+/** A computer's wide window (styles/web.css): a check-in opens beside the calendar. A tablet has no hover. */
+export const isDesk = () => matchMedia('(min-width: 1200px) and (orientation: landscape) and (hover: hover)').matches;
 export const FLOW = new Set(['explore', 'guide', 'reflect', 'login']);
 
 /** How strong the check-in is as a whole: its strongest feeling, or its own level when it has no word. */

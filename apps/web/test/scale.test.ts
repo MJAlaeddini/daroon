@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 const GAPS = new Set([0, 1, 4, 8, 12, 16, 24, 32, 48]);
 const read = (f: string) => readFileSync(fileURLToPath(new URL(`../src/styles/${f}`, import.meta.url)), 'utf8');
 
-describe.each(['app.css', 'auth.css'])('the scale in %s', (file) => {
+describe.each(['app.css', 'auth.css', 'web.css'])('the scale in %s', (file) => {
   const decl = [...read(file).matchAll(/^\s+([a-z-]+): ([^;{}]+);$/gm)].map((m) => [m[1], m[2]] as const);
   it('spaces with 4 8 12 16 24 32 48', () => {
     const off = decl
