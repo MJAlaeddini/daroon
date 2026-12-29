@@ -395,6 +395,11 @@ export const ACT = {
   voiceGet() {
     voiceAct.get();
   },
+  /* the sheet's «شروع کن»: the model has just arrived */
+  voiceGo() {
+    closeSheet();
+    void voiceAct.start();
+  },
   voiceCancel() {
     voiceAct.cancel();
   },

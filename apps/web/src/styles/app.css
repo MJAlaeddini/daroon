@@ -2293,9 +2293,9 @@ button.hw[aria-expanded='true'] {
   background: color-mix(in oklab, var(--ink) 7%, transparent);
 }
 .mic .ic {
-  width: 22px;
-  height: 22px;
-  stroke-width: 1.9;
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.7;
 }
 .mic::before,
 .mic::after {
@@ -2327,15 +2327,107 @@ button.hw[aria-expanded='true'] {
   -webkit-mask: radial-gradient(closest-side, transparent 60%, #000 82%, #0004 90%, transparent);
   mask: radial-gradient(closest-side, transparent 60%, #000 82%, #0004 90%, transparent);
 }
-.mic.getting {
-  color: var(--ink-3);
+.mic::before {
+  opacity: 0.5;
 }
 .mic.getting::before {
+  opacity: 1;
   background: conic-gradient(var(--ink) calc(var(--p) * 1turn), color-mix(in oklab, var(--ink) 16%, transparent) 0);
   animation: none;
 }
-.mic.getting::after {
-  opacity: 0;
+/* the first time: the same microphone, large, in a sheet; its ring fills as the model arrives. Every step has the same
+   lines and buttons, so the sheet keeps its height */
+.v-first {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding-top: 32px;
+  text-align: center;
+}
+.mic.v-big {
+  position: relative;
+  inset: auto;
+  width: 96px;
+  height: 96px;
+}
+.v-big .ic {
+  width: 44px;
+  height: 44px;
+  stroke-width: 1.4;
+}
+.v-first[data-step='ready'] .v-big {
+  animation: breathe-mic 2.4s ease-in-out infinite;
+}
+@keyframes breathe-mic {
+  50% {
+    transform: scale(1.04);
+  }
+}
+.v-words {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  gap: 4px;
+}
+.v-h {
+  margin: 0;
+  font-size: var(--t-5);
+  font-weight: 800;
+}
+.v-h:focus {
+  outline: none;
+}
+.v-p {
+  margin: 0;
+  max-width: 304px;
+  min-height: calc(2em * 1.75);
+  text-wrap: balance;
+  line-height: 1.75;
+  font-size: var(--t-3);
+  color: var(--ink-2);
+}
+.v-acts {
+  display: grid;
+  grid-template-rows: 52px 44px;
+  align-items: center;
+  justify-items: center;
+  gap: 4px;
+  width: min(100%, 360px);
+  margin-top: 12px;
+}
+.v-main {
+  width: 100%;
+  height: 52px;
+  border-radius: 999px;
+  font-weight: 650;
+  font-size: var(--t-3);
+  color: var(--ink);
+  background: color-mix(in oklab, var(--ink) 14%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-line),
+    inset 0 1px 0 var(--glass-hi);
+}
+.v-acts .quiet {
+  min-height: 44px;
+}
+.v-mb {
+  margin: 0;
+  font-size: var(--t-4);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 699px) {
+  .sheet:has(.v-first) {
+    left: 8px;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 12px;
+    --r-l: 32px;
+    border-radius: var(--r-l);
+  }
+  .sheet:has(.v-first) .grab {
+    display: none;
+  }
 }
 @keyframes vturn {
   to {
@@ -5192,7 +5284,7 @@ body[data-flow='1'] .navfade {
 }
 @keyframes sheetIn {
   from {
-    transform: translateY(100%);
+    transform: translateY(calc(100% + 48px));
   }
 }
 /* in the middle of a wide screen there is no edge to come from: the panel rises a little into place */
@@ -5210,7 +5302,7 @@ body[data-flow='1'] .navfade {
 }
 @keyframes sheetOut {
   to {
-    transform: translateY(100%);
+    transform: translateY(calc(100% + 48px));
   }
 }
 .sheet-top {

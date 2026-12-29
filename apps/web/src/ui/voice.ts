@@ -4,7 +4,8 @@
  * large in the middle. What was said then goes on from what was written, and a word heard in two ways can be put
  * right with a tap. The textarea holds the note all along; this only adds to it.
  *
- * States on `.r-grid[data-voice]`: none, `ask` (the one-time download), `listen`, `done`.
+ * The first tap opens a sheet that offers the one-time download and shows it arrive; the check-in goes on meanwhile.
+ * States on `.r-grid[data-voice]`: none, `listen`, `done`.
  */
 import { fa } from '@daroon/shared';
 import { $, $$, esc } from '../core/util';
@@ -17,11 +18,12 @@ import { bare, joined, swapReading, type Heard } from '../voice/words';
 import { duo } from './duo';
 import { haptic } from './haptics';
 import { IC } from './icons';
+import { openSheet } from './sheets';
 import { toast } from './toast';
 
-type State = 'idle' | 'ask' | 'opening' | 'listen' | 'closing' | 'done';
+type State = 'idle' | 'opening' | 'listen' | 'closing' | 'done';
 const BARS = 20;
-const TITLE = 'یه خط بنویسی؟';
+export const NOTE_ASK = 'می‌خوای ازش بگی؟';
 const able = canListen();
 
 let state: State = 'idle',
@@ -42,7 +44,7 @@ const grid = () => $('.view:not(.leaving) .r-grid[data-step="note"]') as HTMLEle
 const note = () => $('#noteInput') as HTMLTextAreaElement | null;
 
 /* ───────── what the note step writes (views/reflect.ts) ───────── */
-export const voiceHint = () => (able ? 'بنویس، یا فقط بگو؛ یه کلمه هم کافیه.' : 'هرچی اومد تو ذهنت؛ یه کلمه هم کافیه.');
+export const voiceHint = () => (able ? 'بنویس یا بگو؛ یه کلمه هم کافیه.' : 'هرچی اومد تو ذهنت؛ یه کلمه هم کافیه.');
 const micLabel = () => (progress === null ? 'با صدا بگو' : `آماده کردن صدا، ${fa(Math.round(progress * 100))} درصد`);
 export function voiceButton(): string {
   if (!able) return '';
@@ -312,7 +314,7 @@ function take(show: boolean) {
   if (any) setNote(whole());
   if (!any || !show) {
     words = [];
-    title(TITLE, voiceHint());
+    title(NOTE_ASK, voiceHint());
     setState('idle');
     return any;
   }
@@ -323,18 +325,14 @@ function take(show: boolean) {
 }
 
 async function start() {
-  if (!able || progress !== null || !['idle', 'done', 'ask'].includes(state)) return;
+  if (!able || !['idle', 'done'].includes(state)) return;
   if (!ready) {
-    if (state === 'ask') return;
+    // the keyboard goes down first, and closing the sheet comes back to the microphone
+    note()?.blur();
     lift();
-    setState('ask');
-    title('با صدا هم می‌شه', `فقط یه بار، ${fa(downloadMB())} مگابایت دانلود می‌شه.`);
-    foot(
-      duo({ label: 'بی‌خیال', act: 'voiceCancel' }, { label: 'دانلود کن', act: 'voiceGet' }).replace(
-        'class="duo"',
-        'class="duo own"',
-      ),
-    );
+    if (state === 'done') setState('idle');
+    $('.mic')?.focus({ preventScroll: true });
+    sheet(progress === null ? 'ask' : 'get');
     return;
   }
   note()?.blur();
@@ -411,56 +409,93 @@ async function finish() {
 }
 
 function cancel() {
-  if (state === 'ask') {
-    foot(null);
-    title(TITLE, voiceHint());
-    setState('idle');
-  } else if (state === 'listen' || state === 'closing') {
-    now?.drop();
-    closeUp();
-    foot(null);
-    title(TITLE, voiceHint());
-    setState('idle');
-  } else return;
+  if (state !== 'listen' && state !== 'closing') return;
+  now?.drop();
+  closeUp();
+  foot(null);
+  title(NOTE_ASK, voiceHint());
+  setState('idle');
   $('.mic')?.focus({ preventScroll: true });
 }
 
+/* ───────── the first time: a sheet for the model's download ───────── */
+type Step = 'ask' | 'get' | 'ready' | 'failed';
+const amount = () => `${fa(Math.floor((progress ?? 0) * downloadMB()))} از ${fa(downloadMB())} مگابایت`;
+const steps: Record<Step, () => { h: string; p: string; acts: string }> = {
+  ask: () => ({
+    h: 'یه بار آماده می‌شم',
+    p: `برای این‌که صدات روی همین دستگاه بمونه، یه فایل ${fa(downloadMB())} مگابایتی لازمه. فقط همین یه بار.`,
+    acts: sheetActs('آماده شو', 'voiceGet', 'بعداً'),
+  }),
+  get: () => ({
+    h: 'دارم آماده می‌شم…',
+    p: 'لازم نیست این‌جا بمونی؛ خودش ادامه پیدا می‌کنه.',
+    acts: `<p class="v-mb">${amount()}</p><button class="quiet" data-act="closeSheet">تا اون موقع می‌نویسم</button>`,
+  }),
+  ready: () => ({ h: 'آماده‌ام', p: 'هرچی اومد تو ذهنت، بگو.', acts: sheetActs('شروع کن', 'voiceGo', 'بعداً') }),
+  failed: () => ({
+    h: 'کامل نشد',
+    p: 'انگار اینترنت قطع شد. دوباره بزن تا از همون‌جا ادامه بدم.',
+    acts: sheetActs('دوباره', 'voiceGet', 'بعداً'),
+  }),
+};
+const sheetActs = (main: string, act: string, later: string) =>
+  `<button class="v-main" data-act="${act}">${main}</button><button class="quiet" data-act="closeSheet">${later}</button>`;
+/** Opens the sheet at a step, or takes the open one there: its microphone stays, only the words under it change. */
+function sheet(step: Step) {
+  const { h, p, acts } = steps[step](),
+    words = `<h2 class="v-h" tabindex="-1" data-autofocus>${h}</h2><p class="v-p">${p}</p><div class="v-acts">${acts}</div>`;
+  const open = S.sheet === 'voice' ? $('#layer .v-first') : null;
+  if (!open)
+    openSheet(
+      'voice',
+      `<div class="v-first" data-step="${step}"><span class="mic v-big" aria-hidden="true">${IC.mic}</span><div class="v-words">${words}</div></div>`,
+      'آماده کردن صدا',
+    );
+  else {
+    open.dataset.step = step;
+    const w = open.querySelector('.v-words') as HTMLElement;
+    w.innerHTML = words;
+    w.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduced() ? 150 : 260, easing: 'ease-out' });
+    (w.firstElementChild as HTMLElement).focus({ preventScroll: true });
+  }
+  showProgress();
+}
 function showProgress() {
-  const m = $('.mic') as HTMLElement | null;
-  if (!m) return;
-  m.classList.toggle('getting', progress !== null);
-  m.style.setProperty('--p', String(progress ?? 1));
-  m.setAttribute('aria-label', micLabel());
-  const p = grid()?.querySelector('.r-hint');
-  if (p && progress !== null && state === 'idle')
-    p.textContent = `صدا داره آماده می‌شه، ${fa(Math.round(progress * 100))}٪. تا اون موقع بنویس.`;
+  for (const m of $$('.mic') as HTMLElement[]) {
+    m.classList.toggle('getting', progress !== null);
+    m.style.setProperty('--p', String(progress ?? 1));
+    if (m.matches('button')) m.setAttribute('aria-label', micLabel());
+  }
+  const mb = $('#layer .v-mb');
+  if (mb && progress !== null) mb.textContent = amount();
 }
 function get() {
   if (progress !== null) return;
   progress = 0;
-  foot(null);
-  title(TITLE, voiceHint());
-  setState('idle');
-  showProgress();
+  sheet('get');
   let shownAt = -1;
+  const over = (step: Step) => {
+    progress = null;
+    showProgress();
+    if (S.sheet === 'voice') sheet(step);
+    return S.sheet !== 'voice';
+  };
   getFiles((p) => {
     progress = p;
-    if (Math.round(p * 100) !== shownAt) {
-      shownAt = Math.round(p * 100);
+    if (Math.round(p * 200) !== shownAt) {
+      shownAt = Math.round(p * 200);
       showProgress();
     }
   }).then(
     () => {
-      progress = null;
       ready = true;
-      showProgress();
-      if (state === 'idle') title(TITLE, 'آماده‌ست؛ بزن روی میکروفون و بگو.');
+      // the sheet was closed to write meanwhile: the line under the question says it
+      if (over('ready') && state === 'idle') title(NOTE_ASK, 'آماده‌ام؛ بزن روی میکروفون و بگو.');
+      haptic(10);
     },
     () => {
-      progress = null;
-      showProgress();
-      if (state === 'idle') title(TITLE, voiceHint());
-      toast('دانلود کامل نشد. دوباره بزن تا از همون‌جا ادامه بده.');
+      if (over('failed') && grid()) toast('آماده شدن صدا کامل نشد. دوباره بزن روی میکروفون.');
     },
   );
 }
@@ -471,8 +506,7 @@ export function settleVoice() {
   if (state === 'listen' || state === 'closing') {
     now?.drop();
     take(false);
-  } else if (state === 'ask') cancel();
-  else lift();
+  } else lift();
   state = 'idle';
 }
 
