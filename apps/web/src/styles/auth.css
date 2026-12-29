@@ -35,12 +35,6 @@
   width: 100%;
   box-sizing: border-box;
 }
-.authform .inp.code {
-  font-size: var(--t-5);
-  letter-spacing: 0.35em;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
 .authform .primary {
   width: 100%;
   min-height: 56px;
@@ -89,6 +83,71 @@
   font-size: var(--t-2);
   line-height: 24px;
   color: var(--ink-3);
+}
+/* a field with nothing to say yet keeps the line, and lets the next one come up to it */
+.fld:has(.auth-msg[data-hint='']) {
+  margin-bottom: -12px;
+}
+/* a label and, at the other end of its line, what goes with it */
+.fld-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.fld-top .link {
+  min-height: 0;
+  padding-block: 12px;
+  margin-block: -12px;
+  font-weight: 400;
+  color: var(--ink-3);
+  text-decoration: none;
+}
+/* a code in six equal boxes. One real field lies over them, unseen, so pasting, filling in from a message and
+   deleting work as in any other field; the boxes show what it holds (codeTyped) */
+.cells {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.authform .cells .inp {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  min-height: 0;
+  height: 100%;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: transparent;
+  caret-color: transparent;
+}
+.authform .cells .inp::selection {
+  background: none;
+}
+.cells i {
+  display: grid;
+  place-items: center;
+  height: 56px;
+  border-radius: var(--r-m);
+  border: 1px solid var(--line-2);
+  background: color-mix(in oklab, var(--surface) 80%, transparent);
+  font-size: var(--t-5);
+  font-style: normal;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.cells .inp:focus ~ .next {
+  border-color: var(--ink-3);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 16%, transparent);
+}
+.cells .inp[aria-invalid='true'] ~ i {
+  border-color: var(--danger);
 }
 .auth-msg.ok {
   color: var(--ok, #256b4d);
@@ -175,30 +234,25 @@
   font-size: var(--t-3);
   font-weight: 650;
 }
-/* other ways in: one quiet line under the main buttons */
+/* other ways in: equal buttons side by side, under the main one */
 .auth-alt {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px 12px;
-  flex-wrap: wrap;
-  margin: 8px 0 0;
-  font-size: var(--t-2);
-  color: var(--ink-3);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 12px 0 0;
 }
 .auth-alt[hidden],
 .auth-alt [hidden] {
   display: none;
 }
-.auth-alt .link {
-  min-height: 44px;
+.auth-alt .outline {
+  min-height: 48px;
+  border-radius: 999px;
+  text-align: center;
 }
 .auth-main {
   width: 100%;
-}
-.fld > .link {
-  justify-self: start;
-  min-height: 44px;
 }
 .auth-err {
   margin: 0;

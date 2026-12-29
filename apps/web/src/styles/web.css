@@ -48,14 +48,11 @@
   /* today: the words and the stone stand in the middle of the window's height */
   .t-grid {
     grid-template-columns: minmax(480px, 5fr) minmax(0, 6fr);
-    grid-template-areas: '. stage' 'copy stage' 'paths stage' 'week stage' '. stage';
-    grid-template-rows: 1fr auto auto auto 1fr;
     padding-top: 0;
     min-height: calc(100dvh - var(--bar) - 52px);
   }
   .t-copy {
     --t-7: 54px;
-    padding-top: 0;
   }
   .t-stage {
     justify-self: center;

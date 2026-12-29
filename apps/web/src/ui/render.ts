@@ -103,7 +103,7 @@ export function renderView({ quiet = false, slide = 0 } = {}) {
 }
 export function after(el, _quiet?: boolean) {
   if (S.view === 'today') {
-    $$('.path', el).forEach((p) => {
+    $$('.t-acts [data-hint]', el).forEach((p) => {
       p.addEventListener('pointerenter', () => hintPath(p.dataset.hint));
       p.addEventListener('pointerleave', () => hintPath(null));
       p.addEventListener('focus', () => hintPath(p.dataset.hint));

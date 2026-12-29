@@ -1,7 +1,7 @@
 import { jOfKey, keyAdd, wdIndex, weekStart } from '@daroon/shared';
 import { ACT, reRenderReflect } from './actions';
 import { $ } from './core/util';
-import { pwTyped, submitCode, submitName, submitEmail, submitPassword, userTyped } from './features/account';
+import { codeTyped, pwTyped, submitCode, submitName, submitEmail, submitPassword, userTyped } from './features/account';
 import { addCustom, swapGuide } from './features/draft';
 import { closeStory } from './features/stories';
 import { breatheIn } from './features/breath';
@@ -69,6 +69,7 @@ document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.id === 'loginUser') userTyped(t.value);
   else if (t.id === 'loginPw') pwTyped(t.value);
+  else if (t.id === 'loginCode') codeTyped(t);
 });
 document.addEventListener('submit', (e: any) => {
   const le = e.target.closest('[data-form="loginEmail"]');

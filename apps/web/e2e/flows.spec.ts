@@ -351,6 +351,8 @@ test('a forgotten password: a code by email where there is mail, the truth where
   await page.fill('#loginEmailInput', 'yahya@example.com');
   await page.click('[data-form=loginEmail] .primary');
   await page.fill('#loginCode', '۱۲۳۴۵۶');
+  // one field, shown in six equal boxes
+  await expect(page.locator('.cells i')).toHaveText(['1', '2', '3', '4', '5', '6']);
   await page.fill('#loginPw', 'short');
   await page.click('[data-form=loginCode] .primary');
   await expect(page.locator('#loginPwMsg')).toContainText('۳ تا دیگه');
@@ -911,7 +913,7 @@ test('on Friday the week’s story waits on the home page; it is read, answered 
   await settle(page, 700);
   // read: the home page has its week back, the shelf keeps the story, and the line is still there
   await expect(page.locator('.wk-story')).toHaveCount(0);
-  await expect(page.locator('.week-head')).toBeVisible();
+  await expect(page.locator('.week .wk-day')).toHaveCount(7);
   await page.click('.bottomnav [data-go=patterns]');
   await settle(page, 900);
   await page.click('.book');
