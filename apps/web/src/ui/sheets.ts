@@ -165,6 +165,18 @@ export function refreshArchiveSelOnly() {
   const cal = $('#archCal');
   if (cal) cal.innerHTML = S.arch.mode === 'month' ? monthHTML() : weekHTML();
 }
+/** The sections of the owner's report behind each step of a check-in, with the research each section names. */
+const REFS: readonly (readonly [string, string, string])[] = [
+  ['نگاه کلی به احساس', 'بخش ۱', 'Russell, 1980'],
+  ['انتخاب احساس‌ها', 'بخش ۲، مرحله‌ی اول', 'Geneva Emotion Wheel (GEW)'],
+  ['شدت هر احساس', 'بخش ۲، مرحله‌ی دوم', 'GEW; PANAS (Watson, Clark &amp; Tellegen, 1988)'],
+  [
+    'کجا و با کی',
+    'بخش ۲، مرحله‌ی سوم',
+    'Day Reconstruction Method (Kahneman et al., 2004); Experience Sampling Method',
+  ],
+  ['شنیده شدن و اختیار', 'بخش ۲، مرحله‌ی چهارم', 'PPRS; PRI; BPNSFS'],
+];
 export function settingsHTML() {
   const s = DB.settings,
     dirs = [
@@ -221,7 +233,7 @@ export function settingsHTML() {
       acc?.username && (acc.email || authCfg.email)
         ? row('addEmail', 'ایمیل', acc.email ? `<bdi dir="ltr">${esc(acc.email)}</bdi>` : 'برای وقتی که رمزت یادت بره')
         : ''
-    }${canInstall() ? row('installApp', 'نصب روی گوشی', 'از صفحه‌ی اصلی، مثل یه برنامه باز می‌شه') : ''}${row('setPage', 'تنظیمات و ظاهر', 'حال‌وهوای بصری، حرکت، داده‌ها')}${row('aboutPage', 'درباره‌ی کلمه‌ها و شکل‌ها', 'پژوهش‌ها و این‌که شکل چه چیزی نیست')}</section>
+    }${canInstall() ? row('installApp', 'نصب روی گوشی', 'از صفحه‌ی اصلی، مثل یه برنامه باز می‌شه') : ''}${row('setPage', 'تنظیمات و ظاهر', 'حال‌وهوای بصری، حرکت، داده‌ها')}${row('aboutPage', 'درباره‌ی درون', 'پژوهش‌ها و این‌که شکل چه چیزی نیست')}</section>
     ${
       acc
         ? `<section class="set-sec"><button class="outline danger" data-act="signOut">خروج از حساب</button><p class="fine">ردپاها روی این دستگاه می‌مونن.</p>
@@ -232,9 +244,14 @@ export function settingsHTML() {
   const head = (t) =>
     `<div class="sheet-top"><button class="back" data-act="accountPage">${IC.back}حساب</button><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div><h2 class="ed sub-h" tabindex="-1" data-autofocus>${t}</h2>`;
   if (page === 'about')
-    return `${head('درباره‌ی کلمه‌ها و شکل‌ها')}<div class="sheet-scroll set">
+    return `${head('درباره‌ی درون')}<div class="sheet-scroll set">
     <section class="set-sec about">
-      <p>واژه‌های درون با الهام از پژوهش‌هایی درباره‌ی واژگان احساس در زبان فارسی انتخاب شده‌اند؛ از جمله کشکولی (${fa(2014)}) درباره‌ی ساختار واژگان احساس فارسی، محجوب‌نواز و همکاران (${fa(2024)}) درباره‌ی هنجارهای عاطفی واژه‌ها، و نعمتی و همکاران (${fa(2026)}). این منابع به انتخاب واژه‌ها جهت می‌دهند، اما شکل‌ها، رنگ‌ها و پیشنهادهای این برنامه را تأیید علمی نمی‌کنند.</p>
+      <h3 class="sec">پشتوانه‌ی علمی</h3>
+      <p>سؤال‌های درون بر پایه‌ی گزارش «طراحی نظام ثبت تجربه عاطفی در اپلیکیشن درون» چیده شدن. بخش‌هایی از گزارش که پشت هر قدمه:</p>
+      <dl class="refs">${REFS.map(([what, at, from]) => `<div><dt>${what}<span>${at}</span></dt><dd dir="ltr">${from}</dd></div>`).join('')}</dl>
+      <p>درون از این پژوهش‌ها الهام گرفته، ولی خود اون آزمون‌ها نیست و تأیید علمی جداگونه‌ای هم نداره. شکل‌ها، رنگ‌ها و پیشنهادها هم از این منابع نیومدن.</p>
+    </section>
+    <section class="set-sec about">
       <p>شکل درون یک استعاره‌ی بصریه که با انتخاب‌های خودت ساخته می‌شه. چیزی رو اندازه نمی‌گیره و تشخیص نمی‌ده. پیشنهادهای مسیر راهنمایی از قبل نوشته شده‌اند. داستان‌های هفته فقط از روی ردپاها و یادداشت‌های همون هفته نوشته می‌شن؛ یادداشت‌ها فقط برای نوشتن همون داستان فرستاده می‌شن و جایی نگه داشته نمی‌شن. بدون حساب، یه خلاصه‌ی ساده روی همین دستگاه نوشته می‌شه.</p>
       <p>یادداشتت رو که با صدا بگی، روی همین دستگاه به متن تبدیل می‌شه. صدات نه ضبط می‌شه، نه جایی فرستاده می‌شه.</p>
       ${usingGL ? '' : '<p>مرورگرت WebGL2 نداره؛ نسخه‌ی ساده‌تر شکل نمایش داده می‌شه.</p>'}
