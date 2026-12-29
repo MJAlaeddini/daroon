@@ -18,6 +18,7 @@ import { S } from '../state/app';
 import { DB } from '../state/store';
 import { duo } from '../ui/duo';
 import { IC } from '../ui/icons';
+import { voiceButton, voiceHint, voiceWords } from '../ui/voice';
 import { wordVars } from './explore';
 
 /* ═════════════════════════ the check-in, step by step ═════════════════════════
@@ -122,13 +123,14 @@ function stepBody(step: Step): string {
       ${acts('رد شو', 'rSkip')}`;
   }
   return `<h1 class="r-q" tabindex="-1" data-autofocus>یه خط بنویسی؟</h1>
-    <p class="r-hint">هرچی اومد تو ذهنت؛ یه کلمه هم کافیه.</p>
+    <p class="r-hint">${voiceHint()}</p>
     <div class="note r-note"><label class="vh" for="noteInput">یادداشت</label>
-      <textarea id="noteInput" rows="5" placeholder="امروز…">${esc(d.note)}</textarea>
+      <div class="n-box"><textarea id="noteInput" rows="1" placeholder="امروز…">${esc(d.note)}</textarea>${voiceButton()}</div>
       <span class="private">${IC.lock}فقط روی همین دستگاه می‌مونه، جایی فرستاده نمی‌شه.</span></div>
     <div class="r-starters" role="group" aria-label="شروع جمله">${NOTE_STARTERS.map(
       (t) => `<button class="chip" data-act="noteStart" data-t="${t}">${t}…</button>`,
     ).join('')}</div>
+    ${voiceWords()}
     ${acts(S.editing ? 'ذخیره کن' : 'ثبت کن', 'save', 'نه، همین بسه')}`;
 }
 

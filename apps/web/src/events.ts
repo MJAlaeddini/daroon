@@ -18,6 +18,7 @@ import { wordColours } from './views/explore';
 import { armDiscard } from './views/reflect';
 import { closeSheet, leaveBeside, refreshArchiveSelOnly } from './ui/sheets';
 import { applyTheme, themeChanged } from './ui/theme';
+import { fitNote } from './ui/voice';
 
 /* ═════════════════════════ events ═════════════════════════ */
 document.addEventListener('click', (e: any) => {
@@ -132,6 +133,7 @@ document.addEventListener('focusout', (e: any) => {
 document.addEventListener('input', (e: any) => {
   if (e.target.id === 'noteInput') {
     S.draft.note = e.target.value;
+    fitNote();
     if (S.discardArm) armDiscard(false);
   }
 });

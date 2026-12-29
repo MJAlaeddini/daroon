@@ -40,6 +40,14 @@ The interface layer is typed loosely for now (`strict: false`) because it came s
 - A computer (from 1200px on its side, with a pointer that hovers: `styles/web.css`, `isDesk()`) starts from the tablet's layout. One frame (`--frame`) holds the header and every page, a check-in's capsule stands near its question at one height, and a check-in opens in the panel beside the calendar, which stays in use. From 1600px the type grows one step. Keys (`ui/keys.ts`): Enter goes on, Esc goes back, a number chooses that answer.
 - Labels and hints are Persian, on the right. A field that holds Latin (username, password, email, code) is a left-to-right box (`latin: true` in `features/account.ts`).
 
+### Voice
+
+- The note can be spoken (`ui/voice.ts` for the step, `voice/` for the engine). `voice/listener.ts` joins a microphone (`mic.ts` and its worklet: 16 kHz, 40 ms pieces) to a worker (`worker.ts`) that runs tinyasr, a WebAssembly recogniser with a Persian model. Sound goes from the microphone to the worker and is forgotten; nothing about it is stored or sent.
+- The engine and model (`voice-files.json`, pinned and checked) are asked for on the first tap, downloaded from our own server and kept in Cache Storage (`daroon-voice-<commit>`), apart from the app's own offline cache. After that voice works offline. `scripts/voice-files.mjs` puts them in `public/voice` (ignored by git); the Docker image has its own copy.
+- The recogniser rewrites its open sentence as it hears more. `Transcript` (`voice/words.ts`) matches each pass with the one before, so a word that stays never moves, and a settled word that turned into another keeps the first reading, which the note offers with a dotted line afterwards.
+- `#noteInput` holds the note all along. The spoken words are laid over it for the correction (`.n-said`), and any tap outside a dotted word goes back to plain writing at that place. Leaving the step, saving, or the app going to the background closes the microphone and keeps what was heard (`settleVoice`).
+- Without HTTPS, or in a browser that lacks a piece of this, there is no microphone button and the step is only a field.
+
 ### Sync
 
 - Every entry has `updatedAt`; `syncedAt` records the version last delivered to the server. Any entry where the two differ still has to travel.

@@ -40,6 +40,8 @@
   --focus: #6a55a3;
   --tint: rgba(0, 0, 0, 0);
   --nav-c: #b3a2dc;
+  /* the voice's light: one soft spectrum, around the microphone and then around the capsule */
+  --sp: #6fb2e4, #8199ea, #9d8be6, #bd88de, #db88bd, #e79498, #e9b083, #e090aa, #a28ae2, #6fb2e4;
   --grain: 0;
   --f-ui: 'Estedad', 'Vazirmatn', 'Noto Sans Arabic', Tahoma, system-ui, sans-serif;
   --f-ed: 'Estedad', 'Vazirmatn', 'Noto Sans Arabic', Tahoma, sans-serif;
@@ -120,6 +122,7 @@
     --orb: radial-gradient(circle at 34% 28%, #ffffff 0%, #f1ecfe 22%, #c9c4ec 56%, #8f8acb 100%);
     --orb-glow: rgba(196, 190, 240, 0.45);
     --focus: #cdbcf3;
+    --sp: #8fc8f0, #9db2f2, #b3a6ef, #cda4e8, #e6a3cf, #efacb0, #eec3a0, #e8a9bf, #b9a6ec, #8fc8f0;
     --grain: 0.035;
     color-scheme: dark;
   }
@@ -156,6 +159,7 @@
   --orb: radial-gradient(circle at 34% 28%, #ffffff 0%, #f1ecfe 22%, #c9c4ec 56%, #8f8acb 100%);
   --orb-glow: rgba(196, 190, 240, 0.45);
   --focus: #cdbcf3;
+  --sp: #8fc8f0, #9db2f2, #b3a6ef, #cda4e8, #e6a3cf, #efacb0, #eec3a0, #e8a9bf, #b9a6ec, #8fc8f0;
   --grain: 0.035;
   color-scheme: dark;
 }
@@ -2207,31 +2211,464 @@ button.hw[aria-expanded='true'] {
   user-select: none;
   -webkit-touch-callout: none;
 }
-/* the note: a quiet writing surface that grows with what is written; sentence starters for a blank page */
+/* the note: a field of one line that grows with what is written, up to nine, then scrolls; the microphone waits inside it
+   (ui/voice.ts), and sentence starters under it while it is blank */
 .r-note {
-  /* the paper keeps its width, however little is written on it */
+  /* the field keeps its width, however little is written in it */
   grid-template-columns: minmax(0, 1fr);
   width: min(100%, 560px);
   gap: 8px;
+  position: relative;
+}
+.n-box {
+  --r-l: 32px;
+  --line-h: 1.95;
+  display: grid;
+  position: relative;
+  border-radius: var(--r-l);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-line),
+    inset 0 1px 0 var(--glass-hi);
+  transition: box-shadow 0.2s;
+}
+.n-box:focus-within:has(textarea:focus) {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, var(--line)),
+    0 0 0 4px color-mix(in oklab, var(--accent) 12%, transparent);
+}
+.r-note textarea,
+.n-said {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 64px;
+  /* nine lines, or what a short screen has between the question and the capsule */
+  max-height: min(346px, max(134px, 100vh - 440px));
+  max-height: min(346px, max(134px, 100svh - 440px));
+  padding: calc((64px - 1em * var(--line-h)) / 2) 24px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  font-family: var(--f-ed);
+  font-size: var(--t-4);
+  line-height: var(--line-h);
+  text-align: start;
+  color: var(--ink);
 }
 .r-note textarea {
-  min-height: 168px;
-  max-height: 52vh;
   field-sizing: content;
   resize: none;
-  padding: 16px 24px;
-  border-radius: var(--r-l);
-  background-image: none;
-  font-size: var(--t-4);
-  line-height: 1.95;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  border: 0;
+  border-radius: inherit;
+  background: none;
 }
 .r-note textarea:focus {
-  border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
-  box-shadow: 0 0 0 5px color-mix(in oklab, var(--accent) 12%, transparent);
+  box-shadow: none;
+}
+.n-box:has(.mic) > :is(textarea, .n-said) {
+  padding-inline-end: calc(44px + 20px);
+}
+/* scrolled: the first line fades instead of being cut */
+.n-box > .more {
+  -webkit-mask: linear-gradient(transparent, #000 40px);
+  mask: linear-gradient(transparent, #000 40px);
 }
 .r-note .private {
   justify-content: center;
+}
+/* the microphone: a thin ring of the voice's light; while its model is being fetched, the ring fills */
+.mic {
+  position: absolute;
+  inset-inline-end: 10px;
+  bottom: 10px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink);
+  background: color-mix(in oklab, var(--ink) 7%, transparent);
+}
+.mic .ic {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.9;
+}
+.mic::before,
+.mic::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--sp));
+  -webkit-mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - 3px),
+    #000 calc(100% - 1.8px),
+    #000 calc(100% - 1px),
+    transparent
+  );
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - 3px),
+    #000 calc(100% - 1.8px),
+    #000 calc(100% - 1px),
+    transparent
+  );
+  animation: vturn 14s linear infinite;
+  pointer-events: none;
+}
+.mic::after {
+  inset: -6px;
+  opacity: 0.34;
+  -webkit-mask: radial-gradient(closest-side, transparent 60%, #000 82%, #0004 90%, transparent);
+  mask: radial-gradient(closest-side, transparent 60%, #000 82%, #0004 90%, transparent);
+}
+.mic.getting {
+  color: var(--ink-3);
+}
+.mic.getting::before {
+  background: conic-gradient(var(--ink) calc(var(--p) * 1turn), color-mix(in oklab, var(--ink) 16%, transparent) 0);
+  animation: none;
+}
+.mic.getting::after {
+  opacity: 0;
+}
+@keyframes vturn {
+  to {
+    rotate: 1turn;
+  }
+}
+/* the spoken note, laid over the field's own text: a word heard in two ways has a dotted line and opens the other one */
+.n-box.laid textarea {
+  visibility: hidden;
+}
+.n-said {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  animation: vrise 0.42s 0.12s var(--ease) both;
+}
+.n-said .k {
+  border-radius: var(--r-s);
+  cursor: pointer;
+  text-decoration: underline dotted color-mix(in oklab, var(--accent) 90%, transparent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+  transition: background 0.2s;
+}
+.n-said .k:is(.on, :focus-visible) {
+  outline: none;
+  background: color-mix(in oklab, var(--accent) 26%, transparent);
+}
+@keyframes vrise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.v-pop {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow:
+    inset 0 0 0 1px var(--line-2),
+    var(--shadow);
+  transform-origin: 50% 100%;
+  animation: vpop 0.26s var(--spring-settle) both;
+}
+.v-pop button {
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: var(--t-3);
+  white-space: nowrap;
+  color: var(--ink);
+}
+.v-pop button:not(:last-child) {
+  background: color-mix(in oklab, var(--ink) 14%, transparent);
+}
+.v-pop button:last-child {
+  font-size: var(--t-2);
+  color: var(--ink-2);
+}
+@keyframes vpop {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+/* listening: the question and the field leave, the words take their room, the stone comes a little forward */
+.r-grid[data-step='note'] .r-body {
+  position: relative;
+}
+.r-grid[data-step='note'] .anchor-reflect {
+  transition: transform 0.6s var(--ease);
+}
+.r-grid[data-voice='listen'] .anchor-reflect {
+  transform: scale(1.12);
+}
+.r-grid[data-step='note'] .r-body > :is(.r-q, .r-hint, .r-note) {
+  transition: opacity 0.26s 0.12s var(--ease);
+}
+.r-grid[data-voice='listen'] .r-body > :is(.r-q, .r-hint, .r-note, .r-starters) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.18s var(--ease-in),
+    visibility 0s 0.18s;
+}
+.say {
+  --t-6: 24px;
+  position: absolute;
+  inset: 24px 0 calc(96px + env(safe-area-inset-bottom, 0px));
+  width: min(100%, 560px);
+  margin-inline: auto;
+  padding-inline: 16px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  font-size: var(--t-6);
+  font-weight: 650;
+  line-height: 1.7;
+  text-align: start;
+  -webkit-mask: linear-gradient(transparent, #000 36px);
+  mask: linear-gradient(transparent, #000 36px);
+  transition: opacity 0.16s var(--ease-in);
+}
+.r-body.swap > .say {
+  animation: none;
+}
+.r-grid[data-voice='listen'] .say {
+  opacity: 1;
+  transition: opacity 0.3s 0.16s var(--ease);
+}
+.say-in {
+  padding-top: 24px;
+  transition: transform 0.5s var(--ease);
+}
+.vw {
+  position: relative;
+  display: inline-block;
+  margin-inline-end: 0.26em;
+  transition: opacity 0.6s;
+}
+.vw.past {
+  opacity: 0.42;
+}
+/* a word is written from its right edge, once; one that turned into another changes where it stands */
+.vw > b {
+  display: inline-block;
+  font-weight: inherit;
+  animation: vsweep 0.56s var(--ease) both;
+  -webkit-mask: linear-gradient(to left, #000 40%, #0002 60%) 0 0/260% 100%;
+  mask: linear-gradient(to left, #000 40%, #0002 60%) 0 0/260% 100%;
+}
+.vw:is(.still, .turned) > b {
+  -webkit-mask: none;
+  mask: none;
+  animation: none;
+}
+.vw.turned > b {
+  animation: vturned 0.42s 0.08s var(--ease) both;
+}
+/* the word that goes stays inside the new one's place, so a longer one never lies over its neighbour */
+.vw > i {
+  position: absolute;
+  inset: 0;
+  font-style: normal;
+  white-space: nowrap;
+  -webkit-mask: linear-gradient(to left, #000 70%, #0000);
+  mask: linear-gradient(to left, #000 70%, #0000);
+  animation: vgone 0.16s var(--ease-in) both;
+}
+@keyframes vsweep {
+  from {
+    opacity: 0;
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+}
+@keyframes vturned {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+@keyframes vgone {
+  to {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+/* the live capsule: it opens a little to both sides, the voice moves in its middle and its rim takes the light */
+.v-cap {
+  position: relative;
+  width: min(100%, 336px);
+}
+.duo.live {
+  width: 100%;
+  grid-template-columns: 88px minmax(0, 1fr) 104px;
+  animation: vopen 0.42s var(--spring-settle) both;
+}
+.duo.live > .quiet {
+  animation: vfrom 0.42s var(--spring-settle) both;
+}
+.duo.live > .primary {
+  --from: 28px;
+  animation: vfrom 0.42s var(--spring-settle) both;
+}
+@keyframes vopen {
+  from {
+    clip-path: inset(0 28px round 999px);
+  }
+  to {
+    clip-path: inset(0 0 round 999px);
+  }
+}
+@keyframes vfrom {
+  from {
+    transform: translateX(var(--from, -28px));
+  }
+}
+.v-bars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 4px;
+  height: 26px;
+  overflow: hidden;
+  direction: ltr;
+  color: var(--ink);
+  animation: fade 0.3s 0.12s var(--ease) both;
+}
+.v-bars i {
+  flex: none;
+  width: 2px;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+  scale: 1 0.12;
+}
+.v-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  animation: fade 0.5s var(--ease) both;
+}
+/* three rims of the same light: a wide and a near glow, then a thin clear line. The blur is on the outside of the cut */
+.v-ring i {
+  --w: 2px;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.v-ring i:nth-child(1) {
+  --w: 16px;
+  inset: -8px;
+  filter: blur(16px);
+}
+.v-ring i:nth-child(2) {
+  --w: 4px;
+  inset: -2px;
+  filter: blur(4px);
+}
+.v-ring b {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: var(--w);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.v-ring b::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 480px;
+  height: 480px;
+  margin: -240px;
+  background: conic-gradient(var(--sp));
+  animation: vturn 14s linear infinite;
+}
+/* where the microphone was tapped, its light opens once */
+.v-bloom {
+  position: absolute;
+  width: 90px;
+  height: 90px;
+  margin: -45px;
+  border-radius: 50%;
+  background: conic-gradient(var(--sp));
+  filter: blur(24px);
+  opacity: 0;
+  pointer-events: none;
+  animation: vbloom 0.85s var(--ease) both;
+}
+@keyframes vbloom {
+  0% {
+    scale: 0.3;
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.6;
+  }
+  100% {
+    scale: 5;
+    opacity: 0;
+  }
+}
+@media (min-width: 700px) {
+  .say {
+    --t-6: 28px;
+  }
+  .v-cap {
+    width: min(100%, 400px);
+  }
+  .duo.live {
+    grid-template-columns: 104px minmax(0, 1fr) 132px;
+  }
+}
+/* the stone stands beside the question here, so the words begin where the question was */
+@media (min-width: 700px) and (orientation: landscape) {
+  .say {
+    top: 24%;
+  }
+  .r-grid[data-voice='listen'] .anchor-reflect {
+    transform: scale(1.05);
+  }
+}
+[data-motion='reduced'] :is(.mic, .v-ring b)::before,
+[data-motion='reduced'] .mic::after {
+  animation: none !important;
+}
+[data-motion='reduced'] .v-bars i {
+  scale: 1 0.6;
+}
+[data-motion='reduced'] .r-grid[data-voice='listen'] .anchor-reflect {
+  transform: none;
 }
 .r-starters {
   display: flex;
@@ -2239,14 +2676,17 @@ button.hw[aria-expanded='true'] {
   justify-content: center;
   gap: 8px;
   max-width: 560px;
+  transition:
+    opacity 0.14s var(--ease-in),
+    display 0.14s allow-discrete;
 }
 .r-starters .chip {
   flex: none;
 }
-@media (max-width: 699px) {
-  .r-note textarea {
-    min-height: 140px;
-  }
+/* once there is something written, its room belongs to the note */
+.r-note:has(textarea:not(:placeholder-shown)) + .r-starters {
+  display: none;
+  opacity: 0;
 }
 .r-chips {
   display: flex;
@@ -2536,9 +2976,6 @@ body[data-view='guide'] #views {
   .g-body > :last-child:not(.acts) {
     margin-bottom: auto;
     padding-bottom: 32px;
-  }
-  .r-note textarea {
-    min-height: 150px;
   }
   .done-art {
     width: 24vh;

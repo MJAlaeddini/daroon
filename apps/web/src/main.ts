@@ -27,6 +27,7 @@ import { setupPress } from './ui/press';
 import { setupEntrySwipe } from './ui/entry-swipe';
 import { setupInstall } from './features/install';
 import { setupSwipe } from './ui/swipe';
+import { setupVoice } from './ui/voice';
 
 /* ═════════════════════════ boot ═════════════════════════ */
 document.documentElement.lang = 'fa';
@@ -61,6 +62,7 @@ setupGlide();
 setupPress();
 setupStrength();
 setupEntrySwipe();
+setupVoice();
 if (DB.account) pullStories();
 if (E2E) (window as any).__daroon = { S, DB, engine, Stage, snapshot, go, ACT, todayKey };
 /* load the stones' art, then get the still renderer ready (shader and every stone's texture) in idle moments, before

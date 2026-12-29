@@ -33,6 +33,8 @@ psql -h localhost -p 5433 -U daroon -d postgres -c "create database daroon_test"
   (any OpenAI-compatible API, `STORY_API_URL`) but presented simply as the week's story. Code, comments, commits and docs are in English.
 - **Notes never reach the server.** Sync sends entries without `note`; a story request carries the week's notes for that one
   call only. Keep it that way.
+- **Voice stays on the device.** The note's speech recogniser runs in the browser (`apps/web/src/voice`, docs/architecture.md); sound is never stored or sent.
+  Its engine and model are GPL-3.0-or-later, and so is Daroon's code. Fetch them locally with `node apps/web/scripts/voice-files.mjs`.
 - **Shared rules live in `packages/shared`** (Jalali calendar, vocabulary, zod schemas, story prompt). Validate every API body
   with those schemas via `parse()`.
 - New API feature = `apps/api/src/modules/<name>/{routes,service}.ts` registered in `app.ts`, a client function in

@@ -50,7 +50,8 @@ export function flowKey(e: KeyboardEvent): boolean {
       at?.blur();
       return true;
     }
-    act = () => press($('.tb-flow .fh-btn') as HTMLElement | null);
+    // while it listens (or asks to), Esc is «بی‌خیال»
+    act = () => press(root?.querySelector<HTMLElement>('.duo.own > .quiet') ?? ($('.tb-flow .fh-btn') as HTMLElement));
   } else if (n && !field && root) act = () => press(($$(ANSWERS, root) as HTMLElement[])[n - 1]);
   if (!act) return false;
   if (e.repeat || performance.now() - last < REST) return true;

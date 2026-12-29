@@ -5,4 +5,5 @@
 .git
 deploy/.env
 **/.env
+apps/web/public/voice
 docs/prototype
