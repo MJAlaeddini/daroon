@@ -4,7 +4,7 @@ import { coreOf } from '../sculpture/engine';
 import { S } from '../state/app';
 import { WORD_COLOUR } from '../domain/lexicon';
 import { EMOTIONS } from '../stone/presets';
-import { IC } from '../ui/icons';
+import { duo } from '../ui/duo';
 import { backButton, progressBar } from './reflect';
 
 /* The twelve words are set like a short poem, three to a line, from the light feelings to the heavy ones. A touched word
@@ -103,11 +103,15 @@ export function customHTML() {
     : `<button class="link" data-act="openCustom">با کلمه‌ی خودم بگم</button>`;
 }
 export function xbarHTML() {
-  const n = S.draft.items.length,
-    // the chosen feelings go along on the button as three small lights, in their own colours
-    dots = S.draft.items.map((it: Item) => `<i style="${wordVars(it.key)}"></i>`).join('');
-  const side = S.editing
-    ? '<button class="x-help" data-act="back">انصراف</button>'
-    : `<button class="x-help" data-act="toGuide" aria-label="نمی‌دونم؛ کمکم کن">${IC.apB}کمکم کن</button>`;
-  return `${side}<button class="primary" data-act="toReflect" ${n ? '' : 'disabled'}>ادامه${n ? ` <span class="vh">با ${fa(n)} کلمه</span><span class="cdots" aria-hidden="true">${dots}</span>` : ''}</button>`;
+  const n = S.draft.items.length;
+  return duo(
+    S.editing
+      ? { label: 'انصراف', act: 'back' }
+      : { label: 'کمکم کن', act: 'toGuide', attrs: 'aria-label="نمی‌دونم؛ کمکم کن"' },
+    {
+      label: `بعدی${n ? `<span class="vh"> با ${fa(n)} کلمه</span>` : ''}`,
+      act: 'toReflect',
+      attrs: n ? '' : 'disabled',
+    },
+  );
 }

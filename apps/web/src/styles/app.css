@@ -652,6 +652,55 @@ body[data-flow='1'] #views {
   color: var(--ink);
   background: var(--surface-2);
 }
+/* the foot of every step (ui/duo.ts): one glass capsule, the quiet way on the right, going on lit on the left. One size
+   and one split everywhere, so nothing moves from step to step */
+.duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: 4px;
+  width: min(100%, 280px);
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-line),
+    inset 0 1px 0 var(--glass-hi);
+}
+.duo > button {
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.duo > .quiet {
+  font-weight: 400;
+  background: none;
+}
+.duo > :only-child {
+  grid-column: 1 / -1;
+}
+.duo > .primary {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--ink) 15%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.duo > .primary:active {
+  background: color-mix(in oklab, var(--ink) 22%, transparent);
+}
+/* only where there is a pointer: on a phone a touched button would stay lit into the next step */
+@media (hover: hover) {
+  .duo > .primary:hover:enabled {
+    background: color-mix(in oklab, var(--ink) 22%, transparent);
+  }
+}
+.duo > .primary:disabled {
+  color: var(--ink-3);
+  background: color-mix(in oklab, var(--ink) 5%, transparent);
+  box-shadow: none;
+}
 .link {
   display: inline-flex;
   align-items: center;
@@ -1076,28 +1125,10 @@ body[data-flow='1'] #views {
 }
 .done-acts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  justify-items: center;
   width: 100%;
   margin-top: 24px;
   animation: rise 0.6s 2s var(--ease) both;
-}
-/* two buttons of one shape and size */
-.done-acts > * {
-  justify-content: center;
-  min-height: 56px;
-  padding: 0 16px;
-  border-radius: 999px;
-  font-size: var(--t-3);
-  font-weight: 650;
-}
-/* the main one on the left, as in every step before */
-.done-acts .primary {
-  order: 1;
-}
-.done-acts .quiet {
-  background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line-2);
 }
 .done .flyer {
   z-index: 2;
@@ -1396,63 +1427,12 @@ body[data-flow='1'] #views {
   margin-top: 12px;
   width: min(100%, 420px);
 }
-/* the foot: «I don't know» is a glass button, the same height as «go on» */
 .x-bar {
   grid-area: bar;
   display: flex;
-  align-items: center;
-  align-self: end;
-  gap: 12px;
-  padding-block: 16px calc(16px + env(safe-area-inset-bottom, 0px));
-}
-.x-help {
-  flex: none;
-  min-height: 56px;
-  padding: 0 24px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  gap: 8px;
-  font-size: var(--t-3);
-  font-weight: 650;
-  color: var(--ink);
-  white-space: nowrap;
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(22px) saturate(1.7);
-  backdrop-filter: blur(22px) saturate(1.7);
-  box-shadow:
-    inset 0 0 0 1px var(--glass-line),
-    inset 0 1px 0 var(--glass-hi),
-    var(--glass-shadow);
-  transition: background 0.3s var(--ease);
-}
-.x-help svg {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  color: var(--accent);
-}
-.x-help:hover,
-.x-help:focus-visible {
-  background: color-mix(in oklab, var(--surface) 86%, transparent);
-}
-.x-bar .primary {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0 24px;
-}
-/* the button's ground is the other theme's, so its lights always take the feelings' night colours */
-.cdots {
-  display: inline-flex;
-  gap: 4px;
-}
-.cdots i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--wn);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--cta-fg) 12%, transparent);
+  align-self: end;
+  padding-block: 16px calc(16px + env(safe-area-inset-bottom, 0px));
 }
 .empty-note {
   margin: 0;
@@ -2015,6 +1995,9 @@ button.hw[aria-expanded='true'] {
   animation: stepIn 0.42s var(--ease) both;
 }
 .r-body.swap > .acts {
+  animation: none;
+}
+.r-body.swap .duo span {
   animation: fade 0.2s var(--ease) both;
 }
 @keyframes stepOut {
@@ -2294,17 +2277,6 @@ button.hw[aria-expanded='true'] {
   width: 100%;
   padding-top: 12px;
 }
-/* beside a main button the other choice is a glass button of the same height, never a lone word */
-.acts .quiet {
-  justify-content: center;
-  min-height: 56px;
-  padding: 0 24px;
-  border-radius: 999px;
-  font-size: var(--t-3);
-  font-weight: 650;
-  background: var(--glass);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-}
 /* on a phone the choices always wait in the same place, under the thumb; while the keyboard is up they follow the text */
 @media (max-width: 699px) {
   body[data-view='reflect'] #views,
@@ -2334,21 +2306,12 @@ button.hw[aria-expanded='true'] {
   .r-body {
     align-items: center;
   }
-  /* the main choice across the page, and saving right here as a plain word under it */
+  .g-body > .acts,
   .r-body > .acts {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 4px;
+    justify-content: center;
     width: 100%;
     margin-top: auto;
-    padding-block: 16px calc(8px + env(safe-area-inset-bottom, 0px));
-  }
-  .r-body > .acts > .r-save {
-    min-height: 44px;
-    font-size: var(--t-2);
-    font-weight: 400;
-    background: none;
-    box-shadow: none;
+    padding-block: 16px calc(16px + env(safe-area-inset-bottom, 0px));
   }
   /* how strong: the rows wait low, under the thumb, and the stone takes the room they leave */
   .r-grid[data-step='strength'] {
@@ -2363,25 +2326,43 @@ button.hw[aria-expanded='true'] {
   .r-grid[data-step='strength'] .r-body {
     gap: 16px;
   }
-  .g-body > .acts {
-    display: grid;
-    grid-template-columns: 1fr 1.15fr;
-    gap: 12px;
-    width: 100%;
+  /* saved: the same capsule in the same place as in every step, and the rest in the middle of the room above it */
+  .done {
+    align-items: stretch;
+    padding-bottom: 0;
+  }
+  .done-in {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .done-art {
+    flex: none;
     margin-top: auto;
-    padding-block: 12px calc(16px + env(safe-area-inset-bottom, 0px));
   }
-  .g-body > .acts > :only-child {
-    grid-column: 1 / -1;
-  }
-  .g-body > .acts > *,
-  .r-body > .acts > * {
-    padding: 0 16px;
+  .done-acts {
+    margin-top: auto;
+    padding-block: 16px calc(16px + env(safe-area-inset-bottom, 0px));
   }
   :root.kb-up .x-grid,
   :root.kb-up .g-grid,
   :root.kb-up .r-grid {
     min-height: 0;
+  }
+}
+/* a short phone: when a step is longer than the screen, the capsule still waits in its place and the page goes under it */
+@media (max-width: 699px) and (max-height: 740px) {
+  .x-bar,
+  .g-body > .acts,
+  .r-body > .acts,
+  .done-acts {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background: linear-gradient(transparent, var(--bg) 60%);
+  }
+  :root.kb-up :is(.x-bar, .g-body > .acts, .r-body > .acts) {
+    position: static;
   }
 }
 @media (min-width: 1000px) {
@@ -2470,9 +2451,6 @@ button.hw[aria-expanded='true'] {
   .r-acts {
     padding-top: 16px;
     gap: 12px;
-  }
-  .r-acts .primary {
-    min-width: 168px;
   }
 }
 
@@ -5170,6 +5148,7 @@ body[data-flow='1'] .navfade {
   }
   .x-bar {
     align-self: start;
+    justify-content: flex-start;
     padding-block: 24px 0;
   }
   .g-grid,

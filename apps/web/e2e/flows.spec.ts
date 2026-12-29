@@ -67,8 +67,7 @@ test("a word is breathed into the stone and shows it in the verse; its finer wor
   // touching a chosen word draws it back out, and its finer word goes with it
   await page.click('.word[data-key="آرامش"]');
   await expect(page.locator('.word[data-key="آرامش"]')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#xbar .primary')).toHaveText(/ادامه\s*با ۲ کلمه/);
-  await expect(page.locator('#xbar .cdots i')).toHaveCount(2);
+  await expect(page.locator('#xbar .primary')).toHaveText(/بعدی\s*با ۲ کلمه/);
   await page.click('.word[data-key="دلتنگی"]');
   await expect(page.locator('.word[data-key="دلتنگی"]')).toHaveText('دلتنگی');
   await page.click('.word[data-key="دلتنگی"]');
@@ -653,6 +652,37 @@ test('the stone changes size smoothly between the steps, both ways', async ({ pa
     if (step) expect(await page.getAttribute('.r-grid', 'data-step')).toBe(step);
     else await expect(page.locator('#field')).toBeVisible();
     await settle(page, 400);
+  }
+});
+
+test('going on is the same capsule in the same place, from the first word to the saved screen', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 1300);
+  await page.click('[data-act=startA]');
+  await settle(page, 1500);
+  const capsule = () =>
+    page.$$eval('.duo, .duo > *', (l) =>
+      // the last one on the page: the saved screen opens over the step it came from
+      l.slice(-3).map((e) => {
+        const r = e.getBoundingClientRect(),
+          s = getComputedStyle(e);
+        return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), s.backgroundColor];
+      }),
+    );
+  await tap(page, '.word[data-key="غم"]');
+  await settle(page, 1200);
+  // away from the capsule, so no piece is lit by the pointer
+  await page.mouse.move(5, 400);
+  await settle(page, 300);
+  const first = await capsule();
+  expect(first).toHaveLength(3);
+  for (const label of ['بعدی', 'بعدی', 'رد شو', 'ثبت کن', 'تمام']) {
+    await page.$$eval('.duo > .primary', (l) => (l[l.length - 1] as HTMLElement).click());
+    await settle(page, label === 'تمام' ? 3600 : 1700); // the page's own entrance is over
+    await expect(page.locator('.duo > .primary').last()).toHaveText(label);
+    expect(await capsule(), label).toEqual(first);
   }
 });
 

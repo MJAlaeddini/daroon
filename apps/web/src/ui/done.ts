@@ -7,6 +7,7 @@ import { BLANK, TR, drawLater, renderTraceNow, traceImg, traceKey } from '../scu
 import { grow, stageEl } from '../stage/stage';
 import { S } from '../state/app';
 import { dayList, visible } from '../state/store';
+import { duo } from './duo';
 import { haptic } from './haptics';
 
 /* completion scene: the sculpture settles in the middle, then a small seed of it flies into today's empty place
@@ -45,7 +46,7 @@ export function showDone(entry, shot: string | null, from?) {
     <p class="done-m">${fmtDay(entry.day)} · <span class="num">${fa(entry.time)}</span></p>
     <div class="done-week" aria-label="این هفته">${cells}</div>
     ${smallHTML(entry)}
-    <div class="done-acts"><button class="primary" data-act="doneClose">تمام</button><button class="quiet" data-act="doneArchive">دیدنش در ردپای من</button></div></div>`;
+    <div class="done-acts">${duo({ label: 'دیدنش در ردپای من', act: 'doneArchive' }, { label: 'تمام', act: 'doneClose' })}</div></div>`;
   document.body.appendChild(el);
   S.done = el;
   stageEl.style.visibility = 'hidden';
