@@ -5468,6 +5468,31 @@ body[data-flow='1'] .navfade {
   color: var(--ink-2);
   line-height: 1.95;
 }
+.refs {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+.refs dt {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--t-2);
+  font-weight: 650;
+}
+.refs dt span {
+  font-size: var(--t-1);
+  font-weight: 400;
+  color: var(--ink-3);
+}
+.refs dd {
+  margin: 0;
+  font-size: var(--t-1);
+  line-height: 1.75;
+  text-align: right;
+  color: var(--ink-2);
+}
 #toast {
   position: fixed;
   left: 0;
