@@ -796,171 +796,65 @@ body[data-flow='1'] #views {
 }
 
 /* ───────── TODAY ───────── */
+/* one line of sight down the middle: the week so far, the stone, one question and its two answers */
 .t-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
   padding-top: 8px;
+  min-height: calc(100dvh - var(--bar) - 116px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
 }
 .t-copy {
   display: grid;
+  justify-items: center;
   gap: 4px;
+  width: 100%;
   min-width: 0;
+  text-align: center;
 }
 .t-stage {
   position: relative;
-  display: grid;
-  justify-items: center;
-  min-width: 0;
-}
-.t-paths {
-  min-width: 0;
+  align-self: center;
 }
 .anchor-home {
-  /* sized by the screen's height too, so both ways in are on the first screen of a small phone */
-  width: min(66vw, 30vh, 400px);
+  /* sized by the screen's height too, so the question and its answers are on the first screen of a small phone */
+  width: clamp(
+    168px,
+    calc(100svh - 420px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)),
+    min(88vw, 400px)
+  );
   aspect-ratio: 1;
-  max-width: 100%;
-  margin-block: 4px 0;
 }
-.filaments {
-  position: absolute;
-  bottom: -6px;
-  left: 0;
+.t-acts {
+  display: grid;
+  justify-items: center;
   width: 100%;
-  height: 46px;
-  pointer-events: none;
-  overflow: visible;
+  margin-top: 12px;
 }
-.filaments path {
-  fill: none;
-  stroke: var(--line-2);
-  stroke-width: 1;
-  vector-effect: non-scaling-stroke;
-  stroke-dasharray: 80;
-  stroke-dashoffset: 80;
-  animation: draw 1.6s 0.5s var(--ease) forwards;
-  transition: stroke 0.4s;
+/* the two answers are the foot of every step, a little larger: this is where a check-in begins */
+.t-acts .duo {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  width: min(100%, 304px);
 }
-.filaments path.on {
-  stroke: var(--ink-2);
-}
-@keyframes draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-.paths {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  min-width: 0;
-}
-/* the two ways in are two glass cards side by side; no rules between them */
-.path {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0 12px;
-  align-content: center;
-  align-items: center;
-  justify-items: start;
-  padding: 16px 12px;
-  border-radius: var(--r-l);
-  min-width: 0;
-  background: var(--glass);
-  box-shadow:
-    inset 0 0 0 1px var(--glass-line),
-    inset 0 1px 0 var(--glass-hi),
-    var(--glass-shadow);
-  transition:
-    background 0.45s var(--ease),
-    transform 0.2s var(--ease);
-}
-.path:hover {
-  background: color-mix(in oklab, var(--surface) 86%, transparent);
-}
-.path:active {
-  transform: scale(0.985);
-}
-.aperture {
-  grid-row: span 2;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--line-2);
-  color: var(--ink-2);
-  transition:
-    border-color 0.4s,
-    color 0.4s,
-    transform 0.8s var(--ease);
-}
-.aperture svg {
-  width: 24px;
-  height: 24px;
-  overflow: visible;
-}
-.path:hover .aperture {
-  border-color: var(--ink-2);
-  color: var(--ink);
-  transform: rotate(-30deg);
-}
-.path-title {
-  font-family: var(--f-ed);
-  font-weight: 650;
-  font-size: var(--t-3);
-  line-height: 1.5;
-  text-wrap: balance;
-}
-.path-hint {
-  font-size: var(--t-1);
-  color: var(--ink-3);
-  line-height: 1.7;
+.t-acts .duo > button {
+  min-height: 56px;
 }
 .week {
-  display: grid;
-  gap: 8px;
-  margin-top: 16px;
-  padding: 12px 16px 8px;
-  border-radius: var(--r-l);
-  background: var(--glass);
-  box-shadow:
-    inset 0 0 0 1px var(--glass-line),
-    inset 0 1px 0 var(--glass-hi),
-    var(--glass-shadow);
+  width: 100%;
+  max-width: 400px;
   min-width: 0;
-}
-.week-head .cnt {
-  font-weight: 400;
-  color: var(--ink-3);
-}
-.week-head {
-  padding-inline: 8px;
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.week-head .link {
-  min-height: 44px;
-  font-size: var(--t-2);
 }
 .wk {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0;
 }
 .wk-day {
   display: grid;
   justify-items: center;
   align-content: start;
-  gap: 0;
-  padding: 8px 0 8px;
+  padding: 4px 0;
   border-radius: var(--r-m);
-  min-height: 96px;
   transition: background 0.25s;
 }
 .wk-day:hover {
@@ -977,9 +871,9 @@ body[data-flow='1'] #views {
   line-height: 1.6;
 }
 .wk-tr {
-  --mk: 30px;
-  width: 44px;
-  height: 44px;
+  --mk: 28px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   position: relative;
@@ -990,14 +884,15 @@ body[data-flow='1'] #views {
   border-radius: 50%;
   background: var(--line-2);
 }
-.wk-day.is-today .wk-dn {
+.wk-day.is-today .wk-wd {
   font-weight: 800;
-  color: var(--accent);
-  background: none;
-  padding: 0;
+  color: var(--ink);
 }
-.wk-day.is-future {
-  opacity: 0.42;
+.wk-day.is-today .wk-empty {
+  background: var(--ink-2);
+}
+.wk-day.is-future .wk-empty {
+  opacity: 0.5;
 }
 .tr {
   display: block;
@@ -4667,15 +4562,22 @@ body[data-view='guide'] #views {
   gap: 12px 16px;
   padding-block: 8px 16px;
 }
+/* three equal columns, each number over its word, between two hairlines */
 .pstats {
   grid-column: 1/-1;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  margin-block: 8px;
+  padding-block: 16px;
+  border-block: 1px solid var(--line);
 }
 .pstats div {
   display: grid;
-  gap: 0;
+  justify-items: center;
+  text-align: center;
+}
+.pstats div + div {
+  border-inline-start: 1px solid var(--line);
 }
 .pstats b {
   font-size: var(--t-5);
@@ -5071,9 +4973,16 @@ body[data-view='login'] .topbar {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 56px;
-  padding: 0 8px;
+  width: min(100%, 304px);
+  min-height: 64px;
+  margin-inline: auto;
+  padding: 4px 24px 4px 4px;
+  border-radius: 999px;
   text-align: start;
+  background: var(--glass);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-line),
+    inset 0 1px 0 var(--glass-hi);
 }
 .wk-story span {
   display: grid;
@@ -5092,11 +5001,12 @@ body[data-view='login'] .topbar {
   flex: none;
   display: grid;
   place-items: center;
-  min-height: 40px;
+  min-height: 56px;
   padding: 0 16px;
   border-radius: 999px;
-  background: var(--cta-bg);
-  color: var(--cta-fg);
+  background: color-mix(in oklab, var(--ink) 15%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: var(--ink);
   font-style: normal;
   font-size: var(--t-2);
   font-weight: 650;
@@ -5579,33 +5489,23 @@ body[data-flow='1'] .navfade {
   .p-head {
     padding-top: 24px;
   }
-  .anchor-home {
-    width: min(66vw, 520px);
-  }
   .t-copy {
     gap: 8px;
   }
-  .path {
-    gap: 4px 16px;
-    padding: 24px;
-  }
-  .aperture {
-    width: 44px;
-    height: 44px;
-  }
-  .path-title {
-    font-size: var(--t-4);
-  }
-  .path-hint {
-    font-size: var(--t-2);
+  .week {
+    max-width: 480px;
   }
   .wk-day {
-    min-height: 110px;
+    padding: 8px 0;
   }
-  .wk-tr {
-    --mk: 48px;
-    width: 58px;
-    height: 58px;
+  .wk-day .wk-tr {
+    --mk: 40px;
+    width: 52px;
+    height: 52px;
+  }
+  .t-acts .duo,
+  .wk-story {
+    width: min(100%, 360px);
   }
   /* the date and what changes it, on one line, also for a week that crosses two months */
   .title-jump {
@@ -5726,68 +5626,54 @@ body[data-flow='1'] .navfade {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-/* today, upright: the stone in the middle of the page, the ways in and the week at its foot; the calendar's days grow */
+/* today, upright: the same as on a phone, with more air; the calendar's days grow */
 @media (min-width: 700px) and (orientation: portrait) {
   .t-grid {
-    grid-template-rows: auto 1fr auto auto;
+    padding-block: 16px 24px;
     min-height: calc(100dvh - var(--bar) - 52px);
   }
-  .t-stage {
-    align-content: center;
-  }
   .anchor-home {
-    width: clamp(240px, calc(100svh - 610px), min(70vw, 46vh));
+    width: clamp(240px, calc(100svh - 480px), min(76vw, 56vh));
   }
   .day {
     --mk: 64px;
     min-height: 128px;
   }
 }
-/* and on its side, or on a computer: the words and ways in on the right, the stone on the left */
+/* and on its side, or on a computer: the week, the question and its answers on the right, the stone on the left */
 @media (min-width: 700px) and (orientation: landscape) {
   .t-grid {
     grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr);
-    grid-template-areas: 'copy stage' 'paths stage' 'week stage';
-    grid-template-rows: auto auto 1fr;
+    grid-template-areas: '. stage' 'week stage' 'copy stage' '. stage';
+    grid-template-rows: 1fr auto auto 1fr;
+    justify-items: start;
     column-gap: 48px;
-    row-gap: 0;
-    align-items: start;
     padding-top: 24px;
     min-height: calc(100vh - var(--bar) - 52px);
   }
-  .t-paths {
-    grid-area: paths;
+  .week {
+    grid-area: week;
+    max-width: 400px;
+    margin-bottom: 48px;
+  }
+  .wk-story {
+    margin-inline: 0;
   }
   .t-copy {
     grid-area: copy;
-    align-self: end;
-    gap: 12px;
-    padding-top: 4vh;
+    justify-items: start;
+    text-align: start;
+  }
+  .t-acts {
+    justify-items: start;
+    margin-top: 24px;
   }
   .t-stage {
     grid-area: stage;
-    align-self: center;
-  }
-  .week {
-    grid-area: week;
-    align-self: start;
+    justify-self: center;
   }
   .anchor-home {
     width: min(52vw, 720px, 80vh);
-  }
-  .filaments {
-    display: none;
-  }
-  .paths {
-    grid-template-columns: 1fr;
-    margin-top: 16px;
-    gap: 8px;
-  }
-  .path {
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 16px;
-    min-height: 0;
-    padding: 16px 16px 16px;
   }
 }
 /* a small tablet on its side: today still fits on one screen */
@@ -5796,9 +5682,6 @@ body[data-flow='1'] .navfade {
     padding-block-end: 24px;
   }
   .t-grid {
-    padding-top: 0;
-  }
-  .t-copy {
     padding-top: 0;
   }
 }
@@ -5883,14 +5766,6 @@ body[data-flow='1'] .navfade {
   .stone:hover .dot {
     border-color: var(--ink-3);
   }
-  .path:hover {
-    background: var(--glass);
-  }
-  .path:hover .aperture {
-    transform: none;
-    border-color: var(--line-2);
-    color: var(--ink-2);
-  }
   .day:not(.is-sel):hover,
   .wk-day:hover,
   .wrow:not(.is-sel):hover {
@@ -5906,9 +5781,6 @@ body[data-flow='1'] .navfade {
 }
 [data-motion='reduced'] .word::before {
   scale: 1;
-}
-[data-motion='reduced'] .filaments path {
-  stroke-dashoffset: 0;
 }
 
 /* ───────── touch: a press is felt and seen ───────── */

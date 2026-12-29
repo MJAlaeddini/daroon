@@ -69,9 +69,9 @@ export function authButtonsHTML() {
     <button class="quiet" data-act="loginPassword">حساب دارم</button>`;
 }
 function altWaysHTML() {
-  return `<p class="auth-alt"${authCfg.google || authCfg.email ? '' : ' hidden'}><span>یا با</span>
-    <button class="link" data-act="loginEmail"${authCfg.email ? '' : ' hidden'}>کد ایمیلی</button>
-    <button class="link" data-act="loginGoogle"${authCfg.google ? '' : ' hidden'}>Google</button></p>`;
+  return `<p class="auth-alt"${authCfg.google || authCfg.email ? '' : ' hidden'}>
+    <button class="outline" data-act="loginEmail"${authCfg.email ? '' : ' hidden'}>کد ایمیلی</button>
+    <button class="outline" data-act="loginGoogle"${authCfg.google ? '' : ' hidden'}>Google</button></p>`;
 }
 type Step = 'password' | 'name' | 'email' | 'code' | 'google';
 type Purpose = 'login' | 'reset' | 'add';
@@ -116,15 +116,22 @@ interface Field {
   password?: boolean;
   /** what goes in is Latin: the field reads from the left, like every sign-in page */
   latin?: boolean;
+  /** a code: one long number shown in this many equal boxes */
+  cells?: number;
+  /** beside the label, at the other end of its line */
+  aside?: string;
   after?: string;
 }
 /** A field: its label, itself, and a line kept free underneath for what it has to say (read out with the field). */
 const field = (f: Field) => {
-  const input = `<input class="inp${f.password || f.latin ? ' latin' : ''}"${f.password || f.latin ? ' dir="ltr"' : ''} id="${f.id}" ${f.attrs} aria-describedby="${f.id}Msg">`;
-  return `<div class="fld"><label for="${f.id}">${f.label}</label>${
-    f.password
-      ? `<div class="pw">${input}<button type="button" class="pw-eye" data-act="pwToggle" aria-label="نمایش رمز" aria-pressed="false">${IC.eye}</button></div>`
-      : input
+  const input = `<input class="inp${f.password || f.latin ? ' latin' : ''}${f.cells ? ' code' : ''}"${f.password || f.latin ? ' dir="ltr"' : ''} id="${f.id}" ${f.attrs} aria-describedby="${f.id}Msg">`;
+  const label = `<label for="${f.id}">${f.label}</label>`;
+  return `<div class="fld">${f.aside ? `<div class="fld-top">${label}${f.aside}</div>` : label}${
+    f.cells
+      ? `<div class="cells" dir="ltr">${input}${'<i aria-hidden="true"></i>'.repeat(f.cells)}</div>`
+      : f.password
+        ? `<div class="pw">${input}<button type="button" class="pw-eye" data-act="pwToggle" aria-label="نمایش رمز" aria-pressed="false">${IC.eye}</button></div>`
+        : input
   }<p class="auth-msg" id="${f.id}Msg" aria-live="polite" data-hint="${f.hint ?? ''}">${f.hint ?? ''}</p>${f.after ?? ''}</div>`;
 };
 const newPasswordField = (label: string) =>
@@ -184,7 +191,7 @@ export function loginSheetHTML() {
     return page(`<div id="gsiBtn" class="gsi"></div>${err}${more(quiet('loginPassword', 'با نام کاربری و رمز'))}`);
   if (login.step === 'code')
     return page(`<form class="authform" data-form="loginCode" novalidate>
-      ${field({ id: 'loginCode', label: 'کد', latin: true, attrs: `name="code" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="${login.purpose === 'reset' ? 'next' : 'done'}" maxlength="6" pattern="[0-9۰-۹]*" required` })}
+      ${field({ id: 'loginCode', label: 'کد', latin: true, cells: 6, attrs: `name="code" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="${login.purpose === 'reset' ? 'next' : 'done'}" maxlength="12" pattern="[0-9۰-۹]*" required` })}
       ${login.purpose === 'reset' ? newPasswordField('رمز تازه') : ''}
       ${go(login.purpose === 'reset' ? 'عوض کردن رمز' : login.purpose === 'add' ? 'اضافه کردن' : 'ورود')}</form>
       ${more(quiet('loginResend', 'یه کد دیگه') + quiet('loginEmailBack', 'تغییر ایمیل'))}`);
@@ -218,12 +225,12 @@ export function loginSheetHTML() {
               password: true,
               attrs:
                 'name="password" type="password" autocomplete="current-password" enterkeyhint="done" maxlength="128" required',
-              after: '<button type="button" class="link" data-act="loginForgot">رمزم یادم رفته</button>',
+              aside: '<button type="button" class="link" data-act="loginForgot">رمزم یادم رفته</button>',
             })
       }
       ${go(up ? (login.keep ? 'نگه دار' : 'ساختن حساب') : 'ورود')}</form>
-    ${more(up ? (login.keep ? quiet('closeSheet', 'بعداً') : '') + quiet('loginPassword', 'حساب دارم؛ ورود') : quiet('loginSignup', 'حساب ندارم؛ یکی بسازم'))}
-    ${up ? '' : altWaysHTML()}`);
+    ${up ? '' : altWaysHTML()}
+    ${more(up ? (login.keep ? quiet('closeSheet', 'بعداً') : '') + quiet('loginPassword', 'حساب دارم؛ ورود') : quiet('loginSignup', 'حساب ندارم؛ یکی بسازم'))}`);
 }
 function refreshLogin() {
   const sh = $('#layer .sheet');
@@ -232,6 +239,7 @@ function refreshLogin() {
   const f = sh.querySelector('.authform .inp') || sh.querySelector('[data-autofocus]');
   f && f.focus({ preventScroll: true });
   if (login.step === 'google') mountGoogle();
+  if (login.step === 'code' && f) codeTyped(f as HTMLInputElement);
   if (login.step === 'password' && login.user) userTyped(login.user);
 }
 /** What has been typed so far, kept while the sheet changes between making an account and signing in. */
@@ -447,6 +455,16 @@ const toLatin = (s) =>
     .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
     .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
     .replace(/\D/g, '');
+/** The code's six boxes show what its one field holds: a digit each, and where the next one goes. */
+export function codeTyped(input: HTMLInputElement) {
+  const code = toLatin(input.value).slice(0, 6);
+  if (input.value !== code) input.value = code;
+  input.parentElement?.querySelectorAll('i').forEach((cell, i) => {
+    cell.textContent = code[i] ?? '';
+    cell.classList.toggle('next', i === Math.min(code.length, 5));
+  });
+  if (input.hasAttribute('aria-invalid')) say('#loginCode');
+}
 export async function submitCode(code: string, password = '') {
   code = toLatin(code);
   if (code.length !== 6) return fail('کد شش رقمه.', '#loginCode');
