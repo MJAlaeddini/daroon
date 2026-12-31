@@ -9,11 +9,12 @@ import { Stage, engine } from '../stage/stage';
 const IN_MS = 340;
 /** the drop is at the stone's edge a little before it has faded, and the wave starts there */
 const LAND_MS = 295;
-const OUT_DELAY = 330;
+/** the drop leaves as the wave closes in on the edge */
+const OUT_DELAY = 520;
 const OUT_MS = 380;
-/** a change still under way when the next word is touched runs this much faster, for at most this long */
-const HURRY = 3;
-const HURRY_MS = 700;
+/** a change still under way when the next word is touched is brought to its end in about this long, gathering speed */
+const HURRY_S = 0.45;
+const HURRY_MS = 900;
 
 /** the word touched last; an earlier one still on its way leaves the stone to it */
 let turn = 0;
@@ -57,7 +58,9 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function settle(my: number): Promise<void> {
   const t0 = performance.now();
   while (engine.motion.morphing && my === turn && performance.now() - t0 < HURRY_MS) {
-    engine.motion.speed = HURRY;
+    const m = engine.motion,
+      due = Math.max(0.12, HURRY_S - (performance.now() - t0) / 1000);
+    m.speed += (Math.max(1, m.left / due) - m.speed) * 0.35;
     await wait(30);
   }
   engine.motion.speed = 1;

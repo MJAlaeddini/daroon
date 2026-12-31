@@ -1,6 +1,6 @@
 import { hexToLab, labToHex } from '../core/color';
 import { $, $$, clamp, lerp } from '../core/util';
-import { Engine, habit, isDark, isSpectrum, reduced } from '../sculpture/engine';
+import { Engine, habit, isDark, reduced } from '../sculpture/engine';
 import { processTraces } from '../sculpture/traces';
 import { artState, loadArt, type Theme } from '../stone/art';
 import { outlineOf, type Frame } from '../stone/compose';
@@ -26,14 +26,17 @@ export const grow = (r) => ({
 /* the stone's art is a square whose body fills about 62% of it; ZOOM sizes it so the body fills the anchor the way the
    anchor's data-scale asks */
 const ZOOM = 1 / 0.62;
-/* a very faint light of the feelings' own colours behind the stone (none for the resting stone): two layers take turns, so
-   one colour fades into the next */
-const auras = [0, 1].map(() => {
-  const el = document.createElement('i');
-  el.className = 'aura-in';
-  stageEl.prepend(el);
-  return el;
-});
+/* a very faint light of the feelings' own colours: behind the stone, and over the page in the spectrum look (none for the
+   resting stone). Each colour fades in on a layer of its own while the last ones fade out, so colours melt into each
+   other; a layer is given a new colour only once it is the faintest */
+const layers = (host: Element, cls: string) =>
+  Array.from({ length: 4 }, () => {
+    const el = document.createElement('i');
+    el.className = cls;
+    host.prepend(el);
+    return el;
+  });
+const lights = [layers(stageEl, 'aura-in'), layers($('.atmos'), 'tint-in')];
 let auraOf = '';
 export function setAura(colours: string[]) {
   // halfway between the first and the last: the mean of three is mud
@@ -42,11 +45,15 @@ export function setAura(colours: string[]) {
     c = colours.length ? labToHex(a.map((x, k) => (x + b[k]) / 2)) : '';
   if (c === auraOf) return;
   auraOf = c;
-  auras.reverse();
-  auras[1].classList.remove('on');
-  if (!c) return;
-  auras[0].style.setProperty('--au', c);
-  auras[0].classList.add('on');
+  for (const set of lights) {
+    const free = set
+      .filter((el) => !el.classList.contains('on'))
+      .reduce((a, b) => (+getComputedStyle(b).opacity < +getComputedStyle(a).opacity ? b : a));
+    set.forEach((el) => el.classList.remove('on'));
+    if (!c) continue;
+    free.style.setProperty('--au', c);
+    free.classList.add('on');
+  }
 }
 /* the safe zone: a stone is centred by its own shape in its anchor's box and never reaches past this part of it, however
    wide, tall or lopsided it is, so the air the layout leaves around the box stays free. The outline moves smoothly while
@@ -291,9 +298,7 @@ export function frame(now) {
   if (now - tintT > 250) {
     tintT = now;
     const hx = engine.dominantHex();
-    const root = document.documentElement.style;
-    root.setProperty('--nav-c', hx || '#b3a2dc');
-    root.setProperty('--tint', isSpectrum() && hx ? hx + '30' : 'rgba(0,0,0,0)');
+    document.documentElement.style.setProperty('--nav-c', hx || '#b3a2dc');
   }
   requestAnimationFrame(frame);
 }

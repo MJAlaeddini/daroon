@@ -14,7 +14,7 @@
     "bloomStrength": 0.17,
     "highlightStrength": 0.42,
     "particleDensity": 0,
-    "motionTransitionSeconds": 1.3,
+    "motionTransitionSeconds": 1.8,
     "motionTransitionEase": "smoothstep",
     "reducedMotion": "disable oscillation but keep morph and shape"
   },

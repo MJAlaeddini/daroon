@@ -38,7 +38,6 @@
   --orb: radial-gradient(circle at 34% 28%, #e6e4fb 0%, #7a7eb9 34%, #2b3360 68%, #141c3e 100%);
   --orb-glow: rgba(90, 96, 160, 0.42);
   --focus: #6a55a3;
-  --tint: rgba(0, 0, 0, 0);
   --nav-c: #b3a2dc;
   /* the voice's light: one soft spectrum, around the microphone and then around the capsule */
   --sp: #6fb2e4, #8199ea, #9d8be6, #bd88de, #db88bd, #e79498, #e9b083, #e090aa, #a28ae2, #6fb2e4;
@@ -264,8 +263,7 @@ button {
   pointer-events: none;
   background:
     radial-gradient(90% 55% at 85% -10%, var(--bg-2), transparent 65%),
-    radial-gradient(70% 45% at 0% 105%, var(--bg-3), transparent 70%),
-    radial-gradient(70% 55% at 30% 45%, var(--tint), transparent 72%);
+    radial-gradient(70% 45% at 0% 105%, var(--bg-3), transparent 70%);
 }
 .atmos::after {
   content: '';
@@ -1243,16 +1241,31 @@ body[data-flow='1'] #views {
   box-shadow: 0 0 22px 2px color-mix(in srgb, var(--wf) 40%, transparent);
   will-change: transform, opacity;
 }
-/* the soft light of the feelings behind the stone (stage.ts), two layers so one colour fades into the next */
+/* the soft light of the feelings behind the stone (stage.ts), in layers so one colour melts into the next */
 .aura-in {
   position: absolute;
   inset: 0;
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--au) var(--au-k), transparent) 20%, transparent);
-  transition: opacity 0.9s ease;
+  transition: opacity 1.8s cubic-bezier(0.45, 0.05, 0.55, 0.95);
 }
 .aura-in.on {
+  opacity: 1;
+}
+/* in the spectrum look the whole page takes a breath of the same colour */
+.tint-in {
+  position: absolute;
+  inset: 0;
+  display: none;
+  opacity: 0;
+  background: radial-gradient(70% 55% at 30% 45%, color-mix(in srgb, var(--au) 19%, transparent), transparent 72%);
+  transition: opacity 1.8s cubic-bezier(0.45, 0.05, 0.55, 0.95);
+}
+[data-direction='spectrum'] .tint-in {
+  display: block;
+}
+.tint-in.on {
   opacity: 1;
 }
 #stage canvas {

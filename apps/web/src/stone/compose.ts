@@ -1,5 +1,5 @@
 /* The stone over time. Every feeling (and the resting stone) has a track: its weight, its layer (core to envelope)
- * and its turn. A new choice eases every track from where it is to its target over 1.3 s (smoothstep), so a change in
+ * and its turn. A new choice eases every track from where it is to its target over 1.8 s (smoothstep), so a change in
  * the middle of a change is still seamless; the clock never restarts, so each stone keeps moving as it was. */
 import { ART, MIX_IDS, outlineAt, type ArtId, type ArtState, type MixId } from './art';
 import { movesAt, STILL, type Moves } from './choreo';
@@ -42,8 +42,8 @@ export interface Frame {
   /** a change travelling through the body from its entry; `p` is how far it has come (0..1) */
   wave?: Entry & { p: number };
 }
-/** seconds a wave takes to cross the stone */
-const WAVE_S = 0.95;
+/** seconds a wave takes to cross the stone: long and wide, so a colour seeps in instead of switching on */
+const WAVE_S = 1.7;
 
 interface Track {
   w: number;
@@ -74,10 +74,11 @@ export class StoneMotion {
   private from: Track[];
   private to: Track[];
   private wob = { cur: 0, from: 0, to: 0 };
-  private t0 = -10;
+  /** seconds into the running change; its own time, so hurrying a change never hurries the stone's breathing */
+  private run = 10;
   private dur = RENDERER.motionTransitionSeconds;
   private entry: Entry | null = null;
-  /** how fast time runs: a new touch hurries a change that is still on its way (features/breath.ts) */
+  /** how fast a change runs: a new touch hurries one that is still on its way (features/breath.ts) */
   speed = 1;
   private touchAt = -10;
   private touchV = 0;
@@ -123,7 +124,7 @@ export class StoneMotion {
     });
     this.wob.from = this.wob.cur;
     this.wob.to = this.state.wobble;
-    this.t0 = this.clock;
+    this.run = 0;
     this.entry = this.reduced ? null : entry;
     this.dur = this.reduced ? 0.6 : this.entry ? WAVE_S : RENDERER.motionTransitionSeconds;
   }
@@ -148,7 +149,7 @@ export class StoneMotion {
     this.from = this.to.map((t) => ({ ...t }));
     this.wob = { cur: this.state.wobble, from: this.state.wobble, to: this.state.wobble };
     this.clock = 0;
-    this.t0 = -10;
+    this.run = 10;
     this.entry = null;
     this.touchAt = -10;
   }
@@ -158,15 +159,20 @@ export class StoneMotion {
     return !!this.state.painted && !this.painting && this.artOf(this.state.painted) === 'loading';
   }
   get morphing(): boolean {
-    return this.clock - this.t0 < this.dur;
+    return this.run < this.dur;
+  }
+  /** seconds until the running change is done, at its own pace */
+  get left(): number {
+    return Math.max(0, this.dur - this.run);
   }
 
   update(dt: number): void {
     /* its painting has just arrived, or (after a change of ground) cannot be had */
     if (this.state.painted && this.artOf(this.state.painted) === (this.painting ? 'failed' : 'ready'))
       this.set(this.feelings);
-    this.clock += Math.min(dt, 0.1) * this.speed;
-    const p = smoothstep((this.clock - this.t0) / this.dur);
+    this.clock += Math.min(dt, 0.1);
+    this.run += Math.min(dt, 0.1) * this.speed;
+    const p = smoothstep(this.run / this.dur);
     this.cur.forEach((c, i) => {
       const a = this.from[i],
         b = this.to[i];
@@ -213,7 +219,7 @@ export class StoneMotion {
     };
     return {
       wobble: this.wob.cur,
-      wave: wave ? { ...wave, p: Math.max(0, Math.min(1, (this.clock - this.t0) / this.dur)) } : undefined,
+      wave: wave ? { ...wave, p: Math.max(0, Math.min(1, this.run / this.dur)) } : undefined,
       slots: live.map(({ c, i }) => {
         const id = ALL[i],
           art: ArtId = id === 'neutral' ? 'calm' : id;

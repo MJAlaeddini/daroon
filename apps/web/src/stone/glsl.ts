@@ -59,8 +59,9 @@ float waveAt(vec2 p) {
   if (uWave.w < 0.5) return 0.0;
   float d = clamp(length(p - uWave.xy) / 1.75, 0.0, 1.0);
   if (uWave.w > 1.5) d = 1.0 - d;
-  float e = 1.0 - pow(1.0 - uWave.z, 1.7);
-  return smoothstep(0.0, 1.0, (e * 1.6 - d) / 0.6);
+  // it answers the touch at once and slows as it goes; the front is as wide as the stone
+  float e = 1.0 - pow(1.0 - uWave.z, 1.5);
+  return smoothstep(0.0, 1.0, (e * 2.1 - d) / 1.1);
 }
 float wt(int i, float v) { return uWave.w < 0.5 ? uA[i].x : mix(uW[i].x, uW[i].y, v); }
 float outlineMix(float th) {
@@ -123,7 +124,7 @@ void main() {
     msum += g;
   }
   sum /= max(msum, 1e-6);
-  float lift = glow * pow(1.0 - min(rho, 1.0), 1.5) + 0.26 * crest * (1.0 - smoothstep(0.7, 1.05, rho));
+  float lift = glow * pow(1.0 - min(rho, 1.0), 1.5) + 0.14 * crest * (1.0 - smoothstep(0.7, 1.05, rho));
 
   /* 6. ground */
   if (uDark == 1) {
