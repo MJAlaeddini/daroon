@@ -238,6 +238,12 @@ test('a check-in opens in its own sheet, asks before deleting, and leads to edit
     D.go('archive', { push: false });
   }, day[0]);
   await settle(page, 1500);
+  // the list only says which check-ins have a note; what it says is read inside
+  const notes: string[] = await page.evaluate(
+    '__daroon.DB.entries.filter((e) => e.day === __daroon.S.arch.sel && !e.deletedAt && e.note).map((e) => e.note)',
+  );
+  await expect(page.locator('.wk2-list .ent-has')).toHaveCount(notes.length);
+  for (const n of notes) await expect(page.locator('.wk2-list')).not.toContainText(n);
   await page.click('.wk2-list .ent-card >> nth=0', { position: { x: 120, y: 20 } });
   await settle(page, 900);
   expect(await page.evaluate('__daroon.S.sheet')).toBe('entry');
@@ -453,9 +459,11 @@ test.describe('swiping', () => {
     await page.click('[data-act=loginSkip]');
     await settle(page, 1500);
     const cdp = await page.context().newCDPSession(page);
+    const view = () => page.evaluate('__daroon.S.view');
     const swipe = async (dx: number, ms = 220) => {
+      // in the archive the finger starts on the day's stone: the check-ins under it have a swipe of their own
       const x0 = 195 - dx / 2,
-        y = 560,
+        y = (await view()) === 'archive' ? 360 : 560,
         steps = 8;
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y }] });
       for (let i = 1; i <= steps; i++) {
@@ -468,8 +476,7 @@ test.describe('swiping', () => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await settle(page, 900);
     };
-    const view = () => page.evaluate('__daroon.S.view');
-    // the archive opens in week view here, so the swipe lands on the day (y 560), not on the calendar
+    // the archive opens in week view here, so the swipe lands on the day, not on the calendar
     await page.evaluate("__daroon.S.arch.mode = 'week'");
     await swipe(160);
     expect(await view()).toBe('archive');
@@ -551,6 +558,7 @@ test('a painted mix is drawn from its own painting on both grounds, and any othe
   await page.click('[data-act=startA]');
   await settle(page, 1300);
   const arts = () => page.evaluate('__daroon.engine.frame().slots.map((s) => s.art)');
+  // while a painting loads nothing new is drawn: the screen keeps the last picture, but the canvas reads as empty
   const drawn = () =>
     page.evaluate(() => {
       const c = document.querySelector('#sculpt') as HTMLCanvasElement;
@@ -567,13 +575,55 @@ test('a painted mix is drawn from its own painting on both grounds, and any othe
   await expect
     .poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--nav-c')))
     .toMatch(/^#[0-9a-f]{6}$/i);
-  expect(await drawn()).toBeGreaterThan(100);
+  await expect.poll(drawn, { timeout: 15_000 }).toBeGreaterThan(100);
   await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
   await expect.poll(arts, { timeout: 15_000 }).toEqual(['anger-sadness']);
-  expect(await drawn()).toBeGreaterThan(100);
+  await expect.poll(drawn, { timeout: 15_000 }).toBeGreaterThan(100);
   await tap(page, '.word[data-key="ترس"]');
   await expect.poll(arts, { timeout: 15_000 }).toEqual(['sadness', 'fear', 'anger']);
   expect(errors).toEqual([]);
+});
+
+test.describe('while the other ground is loading', () => {
+  // the page's own requests are held back here, so the service worker must not answer them first
+  test.use({ serviceWorkers: 'block' });
+  test('the stone stays in sight, even when its canvas is resized on the way', async ({ page }) => {
+    let arrive = () => {};
+    const day = new Promise<void>((r) => (arrive = r));
+    let held = false;
+    await page.route('**/*.webp', async (route) => {
+      if (held) await day;
+      await route.continue();
+    });
+    await open(page);
+    await page.click('[data-act=loginSkip]');
+    await settle(page, 1500);
+    // the most of the canvas that was painted in any of eight frames in a row
+    const seen = () =>
+      page.evaluate(async () => {
+        const c = document.querySelector('#sculpt') as HTMLCanvasElement,
+          t = document.createElement('canvas');
+        t.width = t.height = 32;
+        const x = t.getContext('2d', { willReadFrequently: true })!;
+        let most = 0;
+        for (let i = 0; i < 8; i++) {
+          await new Promise(requestAnimationFrame);
+          x.clearRect(0, 0, 32, 32);
+          x.drawImage(c, 0, 0, 32, 32);
+          most = Math.max(most, [...x.getImageData(0, 0, 32, 32).data].filter((v, i) => i % 4 === 3 && v > 60).length);
+        }
+        return most;
+      });
+    expect(await seen()).toBeGreaterThan(100);
+    held = true;
+    await page.evaluate(() => (document.documentElement.dataset.theme = 'light'));
+    await page.evaluate(() => (document.querySelector<HTMLElement>('.view [data-anchor]')!.style.width = '180px'));
+    await page.waitForTimeout(300);
+    expect(await seen()).toBeGreaterThan(100);
+    arrive();
+    await page.waitForTimeout(500);
+    expect(await seen()).toBeGreaterThan(100);
+  });
 });
 
 test('a story opened by day shows its stone, though its night painting still has to load', async ({ page }) => {
