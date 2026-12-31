@@ -8,7 +8,7 @@
 import { artState, loadArt } from './art';
 import { EMOTION_IDS, type EmotionId } from './presets';
 import { outlineOf, StoneMotion } from './compose';
-import { createRenderer, type StoneRenderer, type Theme } from './renderer';
+import { GLStoneRenderer, createRenderer, type StoneRenderer, type Theme } from './renderer';
 import { describe as describeIds, type Feeling } from './resolve';
 
 export interface StoneOptions {
@@ -166,7 +166,8 @@ export function stillCanvasFor(
   theme: Theme = 'dark',
   zoom = 1,
 ): HTMLCanvasElement | null {
-  if (!stillCanvas) {
+  /* a phone may take the drawing context back while the app is away: the stills go on with a new one */
+  if (!stillCanvas || (stillR instanceof GLStoneRenderer && stillR.lost)) {
     stillCanvas = document.createElement('canvas');
     stillR = createRenderer(stillCanvas, true);
   }

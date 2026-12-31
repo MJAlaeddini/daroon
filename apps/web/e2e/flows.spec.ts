@@ -1024,6 +1024,18 @@ test('a month is a few tiles, and the months before it are one tap away', async 
   expect(errors).toEqual([]);
 });
 
+test('leaving while the stone is still flying does not leave the next page’s stones blank', async ({ page }) => {
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 900);
+  await page.click('[data-act=startA]');
+  await page.waitForFunction('__daroon.Stage.settled === false');
+  await page.evaluate("__daroon.go('patterns', { push: false })");
+  const blank = () => page.$$eval('#tiles img', (l) => l.filter((i) => i.getAttribute('src')!.length < 200).length);
+  await expect(page.locator('#tiles img').first()).toBeAttached();
+  await expect.poll(blank).toBe(0);
+});
+
 test('about is four cards to leaf through, with the research behind the last; every count waits in one sheet', async ({
   page,
 }) => {
