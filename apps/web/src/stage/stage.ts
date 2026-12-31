@@ -72,15 +72,26 @@ function fitted(fr: Frame, scale: number) {
   const half = Math.max(r - l, t - b) / 2;
   return { zoom: (ZOOM * Math.min(scale, SAFE / (ZOOM * half))) / BLEED, x: (l + r) / 2, y: (t + b) / 2 };
 }
+/* the ground whose paintings were last on the canvas */
+let drawnOn = ground();
 export function drawStage() {
   const fr = engine.frame(),
     f = fitted(fr, Stage.k);
-  renderer.draw(fr, { theme: ground(), zoom: f.zoom });
+  /* after a change of ground the stone goes on as it was until the new paintings arrive: a canvas resized meanwhile
+     (a flight, a lower quality on a slow phone) is blank, and would stay so */
+  let drawn = false;
+  for (const theme of new Set([ground(), drawnOn])) {
+    drawn = renderer.draw(fr, { theme, zoom: f.zoom });
+    if (drawn) {
+      drawnOn = theme;
+      break;
+    }
+  }
   // parts of the canvas's own size
   Stage.ox = (-f.x * f.zoom) / 2;
   Stage.oy = (f.y * f.zoom) / 2;
   canvas.style.translate = `${(Stage.ox * 100).toFixed(2)}% ${(Stage.oy * 100).toFixed(2)}%`;
-  Stage.dirty = false;
+  if (drawn) Stage.dirty = false;
 }
 /** Where the drawn picture is on the screen now (the stage's box, moved by what centres the stone in it). */
 export function drawnRect() {
@@ -271,6 +282,8 @@ export function frame(now) {
       drawStage();
       if (lastDraw && now - lastDraw < 500) perfWatch((now - lastDraw) / 1000 / every);
       lastDraw = now;
+      // a change of quality has just emptied the canvas: fill it again before this frame is shown
+      if (Stage.dirty) drawStage();
     } catch (e) {}
   }
   /* marks are drawn only while the sculpture is not flying: a first still can take a moment, never mid-flight */

@@ -183,12 +183,16 @@ export function weekHTML() {
       return `${c} ${((i / 6) * 100).toFixed(1)}%`;
     })
     .join(',');
+  const story =
+    all.length >= 2
+      ? `<button class="storybtn" data-act="weekStory" data-w="${s0}">${traceImg(aggregate(all, 'w' + s0))}داستان این هفته</button>`
+      : '';
   const summary = `<div class="wsum"><div class="wflow" style="background:linear-gradient(to left,${flow})" aria-hidden="true"></div>
       <p class="wsum-t">${all.length ? `${fa(withT)} روز از هفت روز این هفته ردپا داره${top.length ? `؛ بیشتر از همه ${top.map(([k]) => `«${esc(labelOf(k))}»`).join('، ')}` : ''}.` : s0 > tk ? 'این هفته هنوز نیومده.' : 'این هفته ردپایی نداره.'}</p>
-      ${all.length >= 2 ? `<button class="storybtn" data-act="weekStory" data-w="${s0}">${traceImg(aggregate(all, 'w' + s0))}داستان این هفته</button>` : ''}</div>`;
+      ${story}</div>`;
   const strip = `<div class="wribbon" id="calGrid" role="group" aria-label="روزهای هفته">${ribbon}</div>`;
   if (isWide()) return strip + summary;
-  return `<div class="wk2">${strip}${dayHeroHTML(A.sel)}<div class="wk2-list">${dayEntriesHTML(A.sel)}</div>${summary}</div>`;
+  return `<div class="wk2">${strip}${dayHeroHTML(A.sel)}<div class="wk2-list">${dayEntriesHTML(A.sel)}</div>${story}</div>`;
 }
 /** The chosen day as one shape (the live sculpture takes this day's feelings), its words and a short count. */
 /**
@@ -212,41 +216,39 @@ export function dayHeroHTML(k: string) {
     tk = todayKey(),
     j = jOfKey(k),
     rel = k === tk ? 'امروز' : k === keyAdd(tk, -1) ? 'دیروز' : '';
-  const meta = dayMeta(list) || (k > tk ? 'این روز هنوز نیومده.' : 'ردپایی نداره.');
+  // the rows below are the count; words only when there are none
+  const meta = list.length ? '' : k > tk ? 'این روز هنوز نیومده.' : 'ردپایی نداره.';
   return `<section class="wk2-day" aria-label="${fmtDay(k)}">
     <div class="wk2-stage"><div class="anchor-day" data-anchor data-scale=".5"></div></div>
     <h2 class="wk2-title" aria-live="polite"><span>${WD[wdIndex(k)]}، ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}</span>${rel ? `<span class="rel">${rel}</span>` : ''}</h2>
-    <p class="wk2-meta">${meta}</p></section>`;
+    ${meta ? `<p class="wk2-meta">${meta}</p>` : ''}</section>`;
 }
+/** A check-in's feelings in a row of words. */
+const entryWords = (e): string =>
+  e.emotions.length ? e.emotions.map((x) => esc(labelOf(x.key))).join('، ') : 'حالی بی‌نام';
 export function ctxLine(c) {
   return c ? `<p class="ent-ctx"><span>${c.name}:</span> ${esc(c.value)}</p>` : '';
 }
 export const entryColor = (e) =>
   e.emotions.length ? palFor(e.emotions[0].key, e.emotions[0].color)[1] : NEUTRAL_PAL[1];
 /**
- * One check-in as a card: its shape, when and with whom, its feelings as soft capsules in their own colours, the
- * note. A tap on the card (or its shape, for the keyboard) opens the check-in in a sheet of its own. On a phone the card is swiped to the left to show its actions underneath (delete at the outer edge, as in a
- * mail app); with a mouse or a keyboard the same actions open from a quiet «⋯».
+ * One check-in as a glass capsule: its shape, its feelings, a small sign when it has a note, the time. The rest opens
+ * in a sheet of its own with a tap (or from its shape, for the keyboard). On a phone the capsule is swiped to the left
+ * to show its actions underneath (delete at the outer edge, as in a mail app); with a mouse or a keyboard the same
+ * actions open from a quiet «⋯» that takes the time's place.
  */
-export function entryHTML(e, next?) {
-  const t = fa(e.time),
-    scenes = (e.scenes || []).filter(isScene).map((s) => SCENES[s]);
-  const feels = e.emotions.length
-    ? e.emotions.map((x) => `<span style="--c1:${palFor(x.key, x.color)[1]}">${esc(labelOf(x.key))}</span>`).join('')
-    : '<span class="un">حالی بی‌نام</span>';
-  return `<li class="ent ${next ? 'has-next' : ''}" data-id="${e.id}" style="--ec:${entryColor(e)}">
+export function entryHTML(e) {
+  const t = fa(e.time);
+  return `<li class="ent" data-id="${e.id}" style="--ec:${entryColor(e)}">
     <div class="ent-swipe" aria-hidden="true">
-      <button class="sw-del" data-act="delYes" data-id="${e.id}" tabindex="-1">${IC.trash}<span>حذف</span></button>
-      <button class="sw-edit" data-act="edit" data-id="${e.id}" tabindex="-1">${IC.edit}<span>ویرایش</span></button>
+      <button class="sw-del" data-act="delYes" data-id="${e.id}" tabindex="-1">${IC.trash}</button>
+      <button class="sw-edit" data-act="edit" data-id="${e.id}" tabindex="-1">${IC.edit}</button>
     </div>
     <div class="ent-card" data-act="openEnt" data-id="${e.id}">
       <button class="ent-mark ${e.emotions.length ? '' : 'un'}" data-act="openEnt" data-id="${e.id}" aria-label="دیدن ردپای ساعت ${t}">${traceImg(entrySpec(e))}</button>
-      <div class="ent-body">
-        <p class="ent-when"><span class="num">${t}</span>${scenes.length ? `<span>${scenes.join('، ')}</span>` : ''}${e.demo ? '<span class="ent-demo">نمونه</span>' : ''}</p>
-        <p class="ent-feels">${feels}</p>
-        ${ctxLine(e.context)}
-        ${e.note ? `<p class="ent-note">${esc(e.note)}</p>` : ''}
-      </div>
+      <p class="ent-feels">${entryWords(e)}</p>
+      ${e.note ? `<span class="ent-has">${IC.note}<span class="vh">یادداشت داره</span></span>` : ''}
+      <span class="ent-when num">${t}</span>
       <div class="ent-tools">
         <button class="tool more" data-act="entMore" data-id="${e.id}" aria-expanded="false" aria-label="ویرایش یا حذف ردپای ساعت ${t}">${IC.more}</button>
         <span class="ent-acts"><button class="tool" data-act="edit" data-id="${e.id}" aria-label="ویرایش ردپای ساعت ${t}" title="ویرایش">${IC.edit}</button><button class="tool danger del" data-act="askDel" data-id="${e.id}" aria-label="حذف ردپای ساعت ${t}" title="حذف">${IC.trash}<span class="del-t" aria-hidden="true">حذف؟</span></button></span>
@@ -276,14 +278,13 @@ export function entryDetailHTML(e, back = false) {
     e.meaning && MEANING[e.meaning.q]
       ? `${MEANING[e.meaning.q].ask.replace('؟', '')}؟ ${ANSWER_LABEL[e.meaning.a]}`
       : '';
-  const words = e.emotions.length ? e.emotions.map((x) => esc(labelOf(x.key))).join('، ') : 'حالی بی‌نام';
   const line = (parts: string[]) => `<p class="ed-line">${parts.map((s) => `<span>${s}</span>`).join('')}</p>`;
   return `<div class="sheet-top ed-top">${back ? `<button class="back" data-act="entBack">${IC.back}روز</button>` : '<span></span>'}<button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
     <div class="sheet-scroll edv">
       <div class="ed-stage"><div class="anchor-ent" data-anchor data-over data-scale=".5"></div></div>
       <div class="ed-info">
-        <h2 class="ed-title" tabindex="-1" data-autofocus>${words}</h2>
-        ${line([`${WD[wdIndex(e.day)]} ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}، <span class="num">${t}</span>`, ...scenes])}
+        <h2 class="ed-title" tabindex="-1" data-autofocus>${entryWords(e)}</h2>
+        ${line([`${WD[wdIndex(e.day)]} ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}، <span class="num">${t}</span>`, ...scenes, ...(e.demo ? ['نمونه'] : [])])}
         ${more.length ? line(more) : ''}
         ${said ? line([said]) : ''}
         ${ctxLine(e.context)}
@@ -300,7 +301,7 @@ export function dayEntriesHTML(k: string) {
   const list = dayList(k),
     tk = todayKey();
   return list.length
-    ? `<ol class="ents">${list.map((e, i) => entryHTML(e, list[i + 1])).join('')}</ol>${k === tk ? '<div class="dd-empty"><button class="link" data-act="newToday">ردپای تازه برای امروز</button></div>' : ''}`
+    ? `<ol class="ents">${list.map(entryHTML).join('')}</ol>${k === tk ? '<div class="dd-empty"><button class="link" data-act="newToday">ردپای تازه برای امروز</button></div>' : ''}`
     : `<div class="dd-empty">${k > tk ? '' : k === tk ? '<button class="primary" data-act="newToday">ثبت ردپای امروز</button>' : '<p>لازم نیست همه‌ی روزها ثبت بشن.</p>'}</div>`;
 }
 export function dayDetailHTML(k: string, inSheet?: boolean): any {
