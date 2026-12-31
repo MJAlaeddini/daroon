@@ -218,7 +218,7 @@ test('deleting can be undone, and works without an account', async ({ page }) =>
   await expect.poll(deletedAt).toBeNull();
 });
 
-test('a check-in opens in its own sheet, steps through its day, and leads to editing', async ({ page }) => {
+test('a check-in opens in its own sheet, asks before deleting, and leads to editing', async ({ page }) => {
   await open(page);
   await page.click('[data-act=loginSkip]');
   await settle(page, 900);
@@ -240,12 +240,13 @@ test('a check-in opens in its own sheet, steps through its day, and leads to edi
   await settle(page, 1500);
   await page.click('.wk2-list .ent-card >> nth=0', { position: { x: 120, y: 20 } });
   await settle(page, 900);
-  const first = await page.evaluate('__daroon.S.entry');
   expect(await page.evaluate('__daroon.S.sheet')).toBe('entry');
   expect(await page.locator('#layer .ed-title').count()).toBe(1);
-  await page.click('#layer [data-act=entGo][data-d="1"]');
-  await settle(page, 600);
-  expect(await page.evaluate('__daroon.S.entry')).not.toBe(first);
+  // the first touch only asks, and a touch elsewhere takes it back
+  await page.click('#layer .ed-del');
+  await expect(page.locator('#layer .ed-del')).toContainText('حذف بشه؟');
+  await page.click('#layer .ed-title');
+  await expect(page.locator('#layer .ed-del.arm')).toHaveCount(0);
   await page.click('#layer [data-act=edit]');
   await settle(page, 900);
   expect(await page.evaluate('__daroon.S.view')).toBe('reflect');
@@ -680,7 +681,7 @@ for (const at of [
     const capsule = () =>
       page.$$eval('.duo, .duo > *', (l) =>
         // the last one on the page: the saved screen opens over the step it came from
-        l.slice(-3).map((e) => {
+        l.slice(l.findLastIndex((e) => e.matches('.duo'))).map((e) => {
           const r = e.getBoundingClientRect(),
             s = getComputedStyle(e);
           return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height), s.backgroundColor];
@@ -701,7 +702,10 @@ for (const at of [
       const now = await capsule(),
         place = (l: typeof now) =>
           l.map(([x, ...rest]) => (label === 'تمام' && at.width > at.height ? rest : [x, ...rest]));
-      expect(place(now), label).toEqual(place(first));
+      // where there is one way on, its lit piece fills the capsule
+      const both = now.length === 3;
+      expect(both, label).toBe(label === 'بعدی' || label === 'رد شو');
+      expect(place(both ? now : now.slice(0, 1)), label).toEqual(place(both ? first : first.slice(0, 1)));
     }
   });
 
@@ -924,6 +928,59 @@ test('on Friday the week’s story waits on the home page; it is read, answered 
   }
   await expect(page.locator('#stLine')).toHaveValue('حرف زدن با دوستام');
   expect(sent.join('')).not.toContain('حرف زدن');
+  expect(errors).toEqual([]);
+});
+
+test('about is four cards to leaf through, with the research behind the last; every count waits in one sheet', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 900);
+  await page.click('#avatarBtn');
+  await settle(page, 600);
+  await page.click('[data-act=aboutPage]');
+  await settle(page, 600);
+  // the card in the middle of the track, and the dot that says so
+  const card = () =>
+    page.evaluate(() => {
+      const t = document.querySelector('.ab-track')!.getBoundingClientRect(),
+        x = (e: Element) => Math.abs(e.getBoundingClientRect().left - t.left) < 2;
+      return [
+        Array.from(document.querySelectorAll('.ab-card')).findIndex(x),
+        Array.from(document.querySelectorAll('.ab-dots i')).findIndex((d) => d.classList.contains('now')),
+      ];
+    });
+  expect(await card()).toEqual([0, 0]);
+  for (const i of [1, 2, 3]) {
+    await page.click('.ab-foot .primary');
+    await expect.poll(card).toEqual([i, i]);
+  }
+  await expect(page.locator('.ab-foot .primary')).toHaveText('تمام');
+  await page.click('[data-act=researchPage]');
+  await expect(page.locator('#layer .rs')).toHaveCount(2);
+  await expect(page.locator('#layer')).toContainText('Russell, 1980');
+  await page.click('#layer .back');
+  await expect.poll(card).toEqual([3, 3]);
+  await page.click('.ab-foot .quiet');
+  await expect.poll(card).toEqual([2, 2]);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#layer .sheet')).toHaveCount(0);
+
+  await page.click('.bottomnav [data-go=patterns]');
+  await settle(page, 1200);
+  // one pattern at a time, and the whole page without scrolling
+  await expect(page.locator('.ins')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+  await page.click('[data-act=counts]');
+  await settle(page, 600);
+  const days = () => page.locator('#layer .p-stat b').first().textContent();
+  const ninety = await days();
+  await page.click('#layer [data-act=range][data-r="0"]');
+  await expect.poll(days).not.toBe(ninety);
+  await expect(page.locator('#layer .sheet')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
 

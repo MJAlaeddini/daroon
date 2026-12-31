@@ -5,7 +5,6 @@ import { cvars } from '../domain/lexicon';
 import { S } from '../state/app';
 import { duo } from '../ui/duo';
 import { glyph } from '../ui/glyph';
-import { customHTML } from './explore';
 import { backButton, progressBar } from './reflect';
 
 export function vGuide() {
@@ -18,7 +17,7 @@ export function guideProgress() {
   return progressBar(g.step === 'q1' ? 0 : g.step === 'q2' ? 1 : 2, 3);
 }
 export function stones(opts, act) {
-  return `<ol class="stones">${opts.map((o, i) => `<li style="--i:${i}"><button class="stone" data-act="${act}" data-id="${o.id}"><span class="dot"></span><span>${o.t}</span></button></li>`).join('')}</ol>`;
+  return `<ol class="stones">${opts.map((o, i) => `<li style="--i:${i}"><button class="stone${o.id === 'none' ? ' bare' : ''}" data-act="${act}" data-id="${o.id}"><span class="dot"></span><span>${o.t}</span></button></li>`).join('')}</ol>`;
 }
 export function guideBody() {
   const g = S.guide;
@@ -38,10 +37,9 @@ export function guideBody() {
       })
       .join('');
     const n = S.draft.items.length;
-    return `<h1 class="q" tabindex="-1" data-autofocus>${body ? 'همین که تنت چی حس می‌کنه، کافیه.' : 'شاید یکی از این کلمه‌ها نزدیک باشه'}</h1>
-      <p class="q-sub">${body ? 'اگه خواستی، چند کلمه هم هست که شاید کنارش بشینه.' : 'فقط پیشنهادن؛ هر کدوم به دلت نشست، یا هیچ‌کدوم.'}</p>
+    return `<h1 class="q" tabindex="-1" data-autofocus>${body ? 'همین که تنت چی حس می‌کنه، کافیه.' : 'شاید یکی از این‌ها؟'}</h1>
+      ${body ? '<p class="q-sub">اگه خواستی، چند کلمه هم هست که شاید کنارش بشینه.</p>' : ''}
       <div class="sugs" role="group" aria-label="کلمه‌های پیشنهادی">${sugs}</div>
-      ${S.customOpen && n < 3 ? customHTML() : ''}
       ${
         S.draft.items.filter((i) => !o.sug.includes(i.key)).length
           ? `<p class="fine">کلمه‌های دیگه‌ات: ${S.draft.items
@@ -50,8 +48,7 @@ export function guideBody() {
               .join('، ')}</p>`
           : ''
       }
-      <div class="alt"><button class="link" data-act="noneFit">هیچ‌کدوم نیست</button>${!S.customOpen && n < 3 ? '<button class="link" data-act="openCustom">با کلمه‌ی خودم بگم</button>' : ''}<button class="link" data-act="toExplore">همه‌ی کلمه‌ها</button></div>
-      <div class="acts">${duo({ label: 'ثبت نکن', act: 'exitFlow' }, { label: 'بعدی', act: 'toReflect', attrs: n || body ? '' : 'disabled' })}</div>`;
+      <div class="acts">${duo({ label: 'هیچ‌کدوم', act: 'noneFit' }, { label: 'بعدی', act: 'toReflect', attrs: n || body ? '' : 'disabled' })}</div>`;
   }
   return `<h1 class="q" tabindex="-1" data-autofocus>اشکالی نداره که هنوز اسمی نداره.</h1>
     <p class="q-sub">یه حال بی‌نام هم ارزش ثبت شدن داره. هر وقت خواستی، می‌شه دوباره سراغش اومد.</p>

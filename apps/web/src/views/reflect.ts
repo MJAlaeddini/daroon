@@ -13,10 +13,10 @@ import {
   type MeaningQ,
 } from '@daroon/shared';
 import { $, esc } from '../core/util';
-import { cvars, palFor } from '../domain/lexicon';
+import { palFor } from '../domain/lexicon';
 import { S } from '../state/app';
 import { DB } from '../state/store';
-import { duo } from '../ui/duo';
+import { duo, solo } from '../ui/duo';
 import { IC } from '../ui/icons';
 import { NOTE_ASK, voiceButton, voiceHint, voiceWords } from '../ui/voice';
 import { wordVars } from './explore';
@@ -24,7 +24,7 @@ import { wordVars } from './explore';
 /* ═════════════════════════ the check-in, step by step ═════════════════════════
    After the words (step 1, views/explore.ts or the guide), one thing per screen: how strong it was, where and with
    whom, one small question about what was going on, a line of one's own. The stone stays with every step. Every
-   step after the first can save right there («تا همین‌جا کافیه»); nothing but the words is required. */
+   step can save right there («ثبت کن»); nothing but the words is required, and nothing already said is repeated. */
 export const STEPS = ['strength', 'where', 'ask', 'note'] as const;
 export type Step = (typeof STEPS)[number];
 export const stepOf = (): Step => STEPS[Math.max(0, Math.min(STEPS.length - 1, S.draft.step || 0))];
@@ -47,20 +47,8 @@ export function progressBar(i: number, n = 5): string {
 }
 const progress = () => progressBar(1 + (S.draft.step || 0));
 
+const saveLabel = () => (S.editing ? 'ذخیره کن' : 'ثبت کن');
 const nameless = () => (S.draft.context?.kind === 'body' ? 'حسی در بدن' : 'حالی بی‌نام');
-/** The chosen words as small capsules: what this check-in is so far. */
-function capsules(): string {
-  const d = S.draft;
-  const words = d.items.length
-    ? d.items
-        .map((it) => `<span class="r-cap" style="${cvars(it.key, it.color)}">${esc(labelOf(it.key))}</span>`)
-        .join('')
-    : `<span class="r-cap plain">${nameless()}</span>`;
-  return `<div class="r-caps">${words}</div>`;
-}
-
-const NOTE_STARTERS = ['چی باعثش شد', 'الان دلم می‌خواد', 'یه لحظه‌ش که یادم مونده'];
-
 /** «How strong?»: one glass row per feeling, filled from the right with its colour and settling on five anchors
     (ui/strength.ts moves it). A check-in without a word has one row for the whole. */
 function rowsHTML(): string {
@@ -87,9 +75,8 @@ function rowsHTML(): string {
 }
 
 /** The step's main choice, and beside it the way to save right here. */
-function acts(label: string, act: string, save = S.editing ? 'ذخیره کن' : 'تا همین‌جا کافیه'): string {
-  return `<div class="acts r-acts">${duo({ label: save, act: 'save' }, { label, act })}</div>`;
-}
+const acts = (label: string, act: string): string =>
+  `<div class="acts r-acts">${duo({ label: saveLabel(), act: 'save' }, { label, act })}</div>`;
 
 function stepBody(step: Step): string {
   const d = S.draft;
@@ -100,9 +87,7 @@ function stepBody(step: Step): string {
       ${acts('بعدی', 'rNext')}`;
   }
   if (step === 'where')
-    return `${capsules()}
-      <h1 class="r-q" tabindex="-1" data-autofocus>کجا بودی، با کی؟</h1>
-      <p class="r-hint">تا دو تا. اگه نمی‌خوای، رد شو.</p>
+    return `<h1 class="r-q" tabindex="-1" data-autofocus>کجا بودی، با کی؟</h1>
       <div class="r-chips" role="group" aria-label="کجا بودی، با کی">${SCENE_IDS.map(
         (s) =>
           `<button class="chip" data-act="scene" data-s="${s}" aria-pressed="${d.scenes.includes(s)}">${SCENES[s]}</button>`,
@@ -111,27 +96,22 @@ function stepBody(step: Step): string {
   if (step === 'ask') {
     const q = askQ(),
       lead = d.scenes.length && q === 'heard' ? `${SCENE_AT[d.scenes[0]]}، ` : '';
-    return `<p class="r-tag">یه سؤال کوچیک</p>
-      <h1 class="r-q big" tabindex="-1" data-autofocus>${lead}${MEANING[q].ask}</h1>
+    return `<h1 class="r-q big" tabindex="-1" data-autofocus>${lead}${MEANING[q].ask}</h1>
       <div class="r-answers" role="radiogroup" aria-label="جواب">${(['yes', 'some', 'no'] as const)
         .map(
           (a) =>
             `<button role="radio" data-act="rAnswer" data-q="${q}" data-a="${a}" aria-checked="${d.meaning?.a === a}">${ANSWER_LABEL[a]}</button>`,
         )
         .join('')}</div>
-      <p class="r-fine">هر بار فقط یه سؤال؛ کم‌کم تصویر کامل‌تر می‌شه.</p>
       ${acts('رد شو', 'rSkip')}`;
   }
   return `<h1 class="r-q" tabindex="-1" data-autofocus>${NOTE_ASK}</h1>
-    <p class="r-hint">${voiceHint()}</p>
+    <p class="r-hint"></p>
     <div class="note r-note"><label class="vh" for="noteInput">یادداشت</label>
-      <div class="n-box"><textarea id="noteInput" rows="1" placeholder="امروز…">${esc(d.note)}</textarea>${voiceButton()}</div>
+      <div class="n-box"><textarea id="noteInput" rows="1" placeholder="${voiceHint()}">${esc(d.note)}</textarea>${voiceButton()}</div>
       <span class="private">${IC.lock}فقط روی همین دستگاه می‌مونه، جایی فرستاده نمی‌شه.</span></div>
-    <div class="r-starters" role="group" aria-label="شروع جمله">${NOTE_STARTERS.map(
-      (t) => `<button class="chip" data-act="noteStart" data-t="${t}">${t}…</button>`,
-    ).join('')}</div>
     ${voiceWords()}
-    ${acts(S.editing ? 'ذخیره کن' : 'ثبت کن', 'save', 'نه، همین بسه')}`;
+    <div class="acts r-acts">${solo({ label: saveLabel(), act: 'save' })}</div>`;
 }
 
 /** The round glass button at the start of a check-in's header. */

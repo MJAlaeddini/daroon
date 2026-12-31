@@ -960,21 +960,11 @@ body[data-flow='1'] #views {
 .done-t:focus {
   outline: none;
 }
-.done-m {
-  margin: 0;
-  font-size: var(--t-2);
-  color: var(--ink-3);
-  animation: rise 0.7s 0.6s var(--ease) both;
-}
 .done-week {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  margin-top: 24px;
-  padding: 16px;
-  border-radius: var(--r-l);
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  margin-top: 32px;
   animation: rise 0.7s 0.75s var(--ease) both;
 }
 .dn-day {
@@ -983,56 +973,6 @@ body[data-flow='1'] #views {
 }
 .dn-day.is-future {
   opacity: 0.4;
-}
-/* «یه چیز کوچیک»: a sentence from the check-ins themselves, and the way to the first pattern */
-.done-small {
-  width: 100%;
-  margin-top: 16px;
-  padding: 16px 16px 16px;
-  border-radius: var(--r-l);
-  text-align: start;
-  background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--accent) 12%, transparent), transparent 62%),
-    var(--surface);
-  box-shadow: var(--shadow);
-  animation: rise 0.7s 1.05s var(--ease) both;
-}
-.done-sk {
-  margin: 0;
-  font-size: var(--t-1);
-  font-weight: 650;
-  color: var(--accent);
-}
-.done-st {
-  margin: 4px 0 0;
-  font-size: var(--t-3);
-  line-height: 1.9;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-.done-prog {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  font-size: var(--t-1);
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-.done-bar {
-  position: relative;
-  flex: 1;
-  height: 6px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: color-mix(in oklab, var(--ink) 8%, transparent);
-}
-.done-bar i {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  border-radius: 999px;
-  background: var(--accent);
 }
 .done-acts {
   display: grid;
@@ -1527,6 +1467,19 @@ body[data-flow='1'] #views {
 .stone.em {
   font-weight: 650;
 }
+.stone.bare {
+  justify-content: center;
+  min-height: 44px;
+  padding-block: 8px;
+  background: none;
+  box-shadow: none;
+  font-size: var(--t-3);
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.stone.bare.chosen {
+  color: var(--ink);
+}
 .sugs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1932,26 +1885,6 @@ button.hw[aria-expanded='true'] {
 .r-body.swap > :nth-child(n + 4):not(.acts) {
   animation-delay: 120ms;
 }
-.r-caps {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-.r-cap {
-  padding: 4px 12px 4px;
-  border-radius: 999px;
-  font-size: var(--t-2);
-  font-weight: 650;
-  color: var(--ink);
-  background: color-mix(in oklab, var(--c1, var(--accent)) 28%, transparent);
-}
-.r-cap.plain {
-  font-weight: 650;
-  color: var(--ink-2);
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--line);
-}
 .r-ctx {
   margin: 0;
   font-size: var(--t-2);
@@ -1969,19 +1902,13 @@ button.hw[aria-expanded='true'] {
   font-size: var(--t-6);
   line-height: 1.55;
 }
+.r-hint:empty {
+  display: none;
+}
 .r-hint {
   margin: -6px 0 0;
   font-size: var(--t-2);
   color: var(--ink-3);
-}
-.r-tag {
-  margin: 0;
-  padding: 4px 12px 4px;
-  border-radius: 999px;
-  font-size: var(--t-1);
-  font-weight: 650;
-  color: var(--accent);
-  background: color-mix(in oklab, var(--accent) 10%, transparent);
 }
 /* how strong: a glass row per feeling, five anchors, and a capsule that slides inside it. The capsule moves by
    transform only (ui/strength.ts). */
@@ -2406,7 +2333,7 @@ button.hw[aria-expanded='true'] {
 .r-grid[data-step='note'] .r-body > :is(.r-q, .r-hint, .r-note) {
   transition: opacity 0.26s 0.12s var(--ease);
 }
-.r-grid[data-voice='listen'] .r-body > :is(.r-q, .r-hint, .r-note, .r-starters) {
+.r-grid[data-voice='listen'] .r-body > :is(.r-q, .r-hint, .r-note) {
   opacity: 0;
   visibility: hidden;
   transition:
@@ -2657,24 +2584,6 @@ button.hw[aria-expanded='true'] {
 [data-motion='reduced'] .r-grid[data-voice='listen'] .anchor-reflect {
   transform: none;
 }
-.r-starters {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  max-width: 560px;
-  transition:
-    opacity 0.14s var(--ease-in),
-    display 0.14s allow-discrete;
-}
-.r-starters .chip {
-  flex: none;
-}
-/* once there is something written, its room belongs to the note */
-.r-note:has(textarea:not(:placeholder-shown)) + .r-starters {
-  display: none;
-  opacity: 0;
-}
 .r-chips {
   display: flex;
   flex-wrap: wrap;
@@ -2702,11 +2611,6 @@ button.hw[aria-expanded='true'] {
 .r-answers button[aria-checked='true'] {
   background: color-mix(in oklab, var(--accent) 16%, var(--surface));
   box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent) 50%, var(--line));
-}
-.r-fine {
-  margin: 0;
-  font-size: var(--t-1);
-  color: var(--ink-3);
 }
 .r-body .note,
 .r-body .private {
@@ -2892,13 +2796,6 @@ body[data-view='guide'] #views {
   }
   .r-answers button {
     min-height: 64px;
-  }
-  .r-starters {
-    max-width: 640px;
-  }
-  .r-starters .chip {
-    min-height: 48px;
-    font-size: var(--t-2);
   }
   .done-in {
     width: min(520px, 100%);
@@ -3274,14 +3171,9 @@ body[data-view='guide'] #views {
   padding: 0;
 }
 .day.is-future {
-  opacity: 0.3;
+  opacity: 0.2;
 }
-/* the month in a sentence, then the chosen day as a card */
-.msum {
-  margin: 16px 4px 0;
-  font-size: var(--t-2);
-  color: var(--ink-2);
-}
+/* the chosen day as a card, under the month */
 .mday {
   --mk: 48px;
   display: grid;
@@ -4482,7 +4374,7 @@ body[data-view='guide'] #views {
 .p-range .p-sec-h {
   flex-wrap: wrap;
 }
-.card .pairs li:last-child {
+:is(.card, .counts) .pairs li:last-child {
   border-bottom: 0;
 }
 /* the shelf: weeks as their stones */
@@ -4520,6 +4412,91 @@ body[data-view='guide'] #views {
 .p-head .anchor-pat {
   width: 96px;
   height: 96px;
+}
+
+/* on a phone the page is one pattern and two quiet rows; its numbers wait in a sheet */
+.p-lite {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 16px;
+}
+.p-lite h2 {
+  margin: 0;
+  font-family: var(--f-ed);
+  font-size: var(--t-4);
+  font-weight: 800;
+  line-height: 1.5;
+  min-height: 44px;
+  align-content: center;
+}
+.p-weeks {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 12px) / 4);
+  justify-content: start;
+  gap: 4px;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+}
+.p-weeks::-webkit-scrollbar {
+  display: none;
+}
+.p-weeks .book {
+  scroll-snap-align: start;
+  gap: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  white-space: nowrap;
+}
+.p-weeks .book .st-art {
+  width: 84px;
+  height: 84px;
+  margin: 0;
+}
+.p-top {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.p-top > span {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: center;
+}
+.p-top .st {
+  width: 48px;
+  height: 48px;
+}
+.p-top .st .tr {
+  width: 68px;
+  height: 68px;
+}
+.p-top b {
+  font-size: var(--t-3);
+  font-weight: 650;
+  line-height: 1.6;
+}
+.counts {
+  display: grid;
+  gap: 24px;
+}
+.counts .seg {
+  justify-self: start;
+}
+.counts h3 {
+  margin: 0;
+  font-family: var(--f-ed);
+  font-size: var(--t-4);
+  font-weight: 800;
+  line-height: 1.5;
 }
 
 /* account */
@@ -5254,31 +5231,46 @@ body[data-flow='1'] .navfade {
 .set-sec:first-of-type {
   border-top: 0;
 }
+/* the four looks: a round window of each, its name under it */
 .dirs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 .dir {
   display: grid;
+  justify-items: center;
   gap: 8px;
-  padding: 8px;
+  padding: 4px 0;
   border-radius: var(--r-m);
-  border: 1.5px solid var(--line);
-  text-align: start;
-  transition: border-color 0.25s;
-}
-.dir:hover {
-  border-color: var(--line-2);
-}
-.dir[aria-checked='true'] {
-  border-color: var(--ink);
+  text-align: center;
 }
 .dir .pv {
-  height: 58px;
-  border-radius: var(--r-s);
   position: relative;
   overflow: hidden;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line-2);
+  transition: box-shadow 0.25s;
+}
+.dir:hover .pv {
+  box-shadow: 0 0 0 1px var(--ink-3);
+}
+.dir[aria-checked='true'] .pv {
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 5px var(--accent);
+}
+.dir b {
+  font-size: var(--t-2);
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+.dir[aria-checked='true'] b {
+  font-weight: 650;
+  color: var(--ink);
 }
 .dir .pv::after {
   content: '';
@@ -5291,17 +5283,6 @@ body[data-flow='1'] .navfade {
   border-radius: 50%;
   background: var(--pvs);
   box-shadow: 0 0 18px var(--pvg);
-}
-.dir b {
-  font-size: var(--t-2);
-  font-weight: 650;
-  display: block;
-  line-height: 1.5;
-}
-.dir small {
-  font-size: var(--t-1);
-  color: var(--ink-3);
-  line-height: 1.5;
 }
 .swrow {
   display: flex;
@@ -5372,36 +5353,121 @@ body[data-flow='1'] .navfade {
 .outline.danger {
   color: var(--danger);
 }
-.about p {
-  margin: 0;
-  font-size: var(--t-2);
-  color: var(--ink-2);
-  line-height: 1.95;
-}
-.refs {
+/* ───────── about: four cards to leaf through ───────── */
+.ab {
   display: grid;
-  gap: 12px;
+  gap: 16px;
+}
+.ab-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.ab-track::-webkit-scrollbar {
+  display: none;
+}
+.ab-card {
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 16px;
+  text-align: center;
+}
+.ab-card .st-art {
+  width: min(272px, 34vh);
+}
+.ab-card h3 {
   margin: 0;
+  font-family: var(--f-ed);
+  font-size: var(--t-6);
+  font-weight: 800;
+  line-height: 1.5;
 }
-.refs dt {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+.ab-card p {
+  margin: 0;
+  max-width: 32ch;
+  min-height: 5.7em;
+  font-size: var(--t-3);
+  line-height: 1.9;
+  color: var(--ink-2);
+  text-wrap: balance;
+}
+/* the last card has a door under its words, in the room the others' longer words take */
+.ab-card:has(.link) p {
+  min-height: 0;
+}
+.ab-dots {
+  display: grid;
+  justify-items: center;
+}
+.ab-foot {
+  display: grid;
+  justify-items: center;
+}
+/* the research behind each step: a stone, the step, the sources under it */
+.rs {
   gap: 12px;
-  font-size: var(--t-2);
-  font-weight: 650;
 }
-.refs dt span {
+.rs ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+.rs ul + .sec {
+  margin-top: 16px;
+}
+.rs li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.rs .st {
+  width: 40px;
+  height: 40px;
+}
+.rs .st .tr {
+  width: 60px;
+  height: 60px;
+}
+.rs b {
+  display: block;
+  font-size: var(--t-3);
+  font-weight: 650;
+  line-height: 1.6;
+}
+.rs small {
+  display: block;
   font-size: var(--t-1);
-  font-weight: 400;
+  line-height: 1.6;
+  text-align: right;
   color: var(--ink-3);
 }
-.refs dd {
+.rs p {
   margin: 0;
-  font-size: var(--t-1);
-  line-height: 1.75;
-  text-align: right;
+  font-size: var(--t-2);
+  line-height: 1.9;
   color: var(--ink-2);
+}
+.rs .rs-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: var(--t-1);
+  color: var(--ink-3);
+}
+.rs-foot > * {
+  line-height: 44px;
 }
 #toast {
   position: fixed;
@@ -5810,16 +5876,17 @@ body[data-flow='1'] .navfade {
 
 /* ───────── archive on a phone: date, then controls; the calendar itself is swiped to change week or month ───────── */
 @media (max-width: 699px) {
-  /* the date has a row of its own, the controls sit under it: nothing collides, whatever the month's name */
-  .a-head {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+  /* the month and its two views share one row; the way back to today stands between them when it is needed */
+  .a-head > span {
+    display: none;
   }
   .a-ctrls {
-    grid-row: 2;
-    grid-column: 1;
-    justify-content: space-between;
+    grid-column: auto;
+    flex-wrap: nowrap;
     gap: 4px;
+  }
+  .a-ctrls .navbtns {
+    order: -1;
   }
   .a-ctrls [data-act='shift'] {
     display: none;
@@ -5838,23 +5905,6 @@ body[data-flow='1'] .navfade {
 }
 
 /* ───────── one check-in on its own: its living shape, when, its feelings, where, the whole note, what to do ───────── */
-.ed-top {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-}
-.ed-top > :last-child {
-  justify-self: end;
-}
-.ed-pager {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--t-2);
-  color: var(--ink-3);
-}
-.ed-pager .ib:disabled {
-  opacity: 0.3;
-}
 .edv {
   display: grid;
   justify-items: center;
@@ -5868,7 +5918,7 @@ body[data-flow='1'] .navfade {
   padding-block: 4px 4px;
 }
 .anchor-ent {
-  width: min(52vw, 200px);
+  width: min(52vw, 200px, 24vh);
   aspect-ratio: 1;
 }
 .ed-info {
@@ -5877,22 +5927,6 @@ body[data-flow='1'] .navfade {
   gap: 8px;
   width: 100%;
 }
-/* stepping to the day's next or previous check-in: the text slides in from the side it comes from */
-.ed-info.step {
-  animation: edStep 0.36s var(--ease) both;
-}
-.ed-info.step.back {
-  --from: 18px;
-}
-.ed-info.step.fwd {
-  --from: -18px;
-}
-@keyframes edStep {
-  from {
-    opacity: 0;
-    translate: var(--from, 0) 0;
-  }
-}
 .ed-title {
   margin: 0;
   font-family: var(--f-ed);
@@ -5900,107 +5934,57 @@ body[data-flow='1'] .navfade {
   font-weight: 800;
   line-height: 1.5;
 }
-.ed-time {
-  display: block;
-  font-family: var(--f-ui);
-  font-size: var(--t-2);
-  font-weight: 400;
-  color: var(--ink-3);
-}
-.ed-time .num {
-  font-weight: 650;
-  color: var(--ink-2);
-}
-.ed-feels {
-  justify-content: center;
-  margin: 4px 0 0;
-}
-.ed-feels span {
-  padding: 4px 16px 8px;
-  font-size: var(--t-4);
-}
-.ed-feels small {
-  margin-inline-start: 4px;
-  font-size: var(--t-2);
-  font-weight: 400;
-  color: var(--ink-2);
-}
-.ed-scenes {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
-.ed-scenes span {
-  padding: 4px 12px 4px;
-  border-radius: 999px;
-  font-size: var(--t-2);
-  color: var(--ink-2);
-  box-shadow: inset 0 0 0 1px var(--line-2);
-}
 .edv .ent-ctx {
   max-width: 34em;
 }
 .ed-note {
-  justify-self: stretch;
-  margin: 8px 0 0;
-  padding: 16px 16px 16px;
-  border-radius: var(--r-m);
-  background: color-mix(in oklab, var(--surface-2) 70%, var(--surface));
+  margin: 0;
+  padding: 16px 8px 0;
+  max-width: 34em;
   font-family: var(--f-ed);
-  font-size: var(--t-3);
+  font-size: var(--t-4);
   line-height: 2;
   color: var(--ink);
-  text-align: start;
+  text-wrap: pretty;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
-.ed-demo {
+/* when, where, how strong: quiet words with a hairline between them */
+.ed-line {
   margin: 0;
-  font-size: var(--t-1);
-  color: var(--accent);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 24px;
+  font-size: var(--t-2);
+  color: var(--ink-3);
+}
+.ed-line span {
+  position: relative;
+}
+.ed-line > span + span::before {
+  content: '';
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: -12px;
+  width: 1px;
+  background: currentColor;
+  opacity: 0.5;
 }
 .ed-acts {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
+  display: grid;
+  justify-items: center;
   margin-top: 24px;
+  width: 100%;
 }
-.ed-acts button {
-  min-height: 46px;
-  padding-inline: 24px 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 999px;
-  font-size: var(--t-2);
+/* delete asks once in place: its half fills red and says so; a second tap deletes */
+.duo > .ed-del.arm {
+  color: var(--surface);
   font-weight: 650;
-  transition:
-    background 0.25s var(--ease),
-    color 0.25s var(--ease),
-    box-shadow 0.25s var(--ease);
-}
-.ed-acts .ic {
-  width: 17px;
-  height: 17px;
-}
-.ed-edit {
-  color: var(--ink);
-  background: color-mix(in oklab, var(--ink) 7%, transparent);
-}
-/* delete asks once in place: the button fills red and says so; a second tap deletes */
-.ed-del {
-  color: var(--danger);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 32%, transparent);
+  background: var(--danger);
 }
 .ed-del-q {
   display: none;
-}
-.ed-del.arm {
-  color: #fff;
-  background: var(--danger);
-  box-shadow: none;
 }
 .ed-del.arm .ed-del-l {
   display: none;
