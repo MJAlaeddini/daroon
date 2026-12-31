@@ -197,7 +197,7 @@ test('the first tap opens a sheet: what it needs, how far it is, and then the vo
   expect(await note(page)).toBe(`امروز خسته‌ام. ${SAID}`);
 });
 
-test('the voice gets ready while the note is written, and the line under the question says so', async ({ page }) => {
+test('the voice gets ready while the note is written, and a word at the foot says so', async ({ page }) => {
   const arrive = await fakeFiles(page);
   await toNote(page, false);
   await page.click('.mic');
@@ -205,7 +205,7 @@ test('the voice gets ready while the note is written, and the line under the que
   await page.keyboard.press('Escape');
   await expect(page.locator('#layer .sheet')).toHaveCount(0);
   arrive();
-  await expect(page.locator('.r-hint')).toHaveText('آماده‌ام؛ بزن روی میکروفون و بگو.');
+  await expect(page.locator('#toast')).toContainText('آماده‌ام؛ بزن روی میکروفون و بگو.');
   await expect(page.locator('.mic.getting')).toHaveCount(0);
   await page.click('.mic');
   await expect(page.locator('.duo.live')).toBeVisible();
@@ -261,5 +261,5 @@ test('a long note grows to nine lines and then scrolls; calm motion only fades; 
   await settle(page, 900);
   await expect(page.locator('#noteInput')).toBeVisible();
   await expect(page.locator('.mic')).toHaveCount(0);
-  await expect(page.locator('.r-hint')).toHaveText('هرچی اومد تو ذهنت؛ یه کلمه هم کافیه.');
+  await expect(page.locator('#noteInput')).toHaveAttribute('placeholder', 'هرچی اومد تو ذهنت…');
 });

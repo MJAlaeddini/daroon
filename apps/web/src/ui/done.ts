@@ -1,13 +1,12 @@
-import { WD_S, fa, fmtDay, jOfKey, keyAdd, labelOf, todayKey, weekStart } from '@daroon/shared';
+import { WD_S, keyAdd, labelOf, todayKey, weekStart } from '@daroon/shared';
 import { $, esc, lerp } from '../core/util';
-import { smallThing, untilFirstPattern } from '../domain/reflection';
 import { daySpec } from '../domain/specs';
 import { habit, reduced } from '../sculpture/engine';
 import { BLANK, TR, drawLater, renderTraceNow, traceImg, traceKey } from '../sculpture/traces';
 import { grow, stageEl } from '../stage/stage';
 import { S } from '../state/app';
-import { dayList, visible } from '../state/store';
-import { duo } from './duo';
+import { dayList } from '../state/store';
+import { solo } from './duo';
 import { haptic } from './haptics';
 
 /* completion scene: the sculpture settles in the middle, then a small seed of it flies into today's empty place
@@ -29,10 +28,9 @@ export function showDone(entry, shot: string | null, from?) {
   const cells = [...Array(7)]
     .map((_, i) => {
       const k = keyAdd(ws, i),
-        j = jOfKey(k),
         list = dayList(k),
         isT = k === tk;
-      return `<div class="dn-day ${isT ? 'is-today' : ''} ${k > tk ? 'is-future' : ''}"><span class="wk-wd">${WD_S[i]}</span><span class="wk-dn num">${fa(j.jd)}</span>
+      return `<div class="dn-day ${isT ? 'is-today' : ''} ${k > tk ? 'is-future' : ''}"><span class="wk-wd">${WD_S[i]}</span>
       <span class="wk-tr" ${isT ? 'id="doneSlot"' : ''}>${isT ? `<span class="wk-empty"></span><img class="tr" alt="" data-hold data-tk="${key}" src="${TR.get(key) || BLANK}" style="opacity:0">` : list.length ? traceImg(daySpec(k)) : '<span class="wk-empty"></span>'}</span></div>`;
     })
     .join('');
@@ -43,10 +41,8 @@ export function showDone(entry, shot: string | null, from?) {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'ردپا ثبت شد');
   el.innerHTML = `<div class="done-in"><div class="done-art" id="doneArt"></div><p class="done-k">ثبت شد</p><h2 class="done-t" tabindex="-1">${words}</h2>
-    <p class="done-m">${fmtDay(entry.day)} · <span class="num">${fa(entry.time)}</span></p>
     <div class="done-week" aria-label="این هفته">${cells}</div>
-    ${smallHTML(entry)}
-    <div class="done-acts">${duo({ label: 'دیدنش در ردپای من', act: 'doneArchive' }, { label: 'تمام', act: 'doneClose' })}</div></div>`;
+    <div class="done-acts">${solo({ label: 'تمام', act: 'doneClose' })}</div></div>`;
   document.body.appendChild(el);
   S.done = el;
   stageEl.style.visibility = 'hidden';
@@ -121,15 +117,6 @@ export function showDone(entry, shot: string | null, from?) {
         seed.remove();
     };
   }, 1250 * k);
-}
-/** «یه چیز کوچیک»: one honest sentence from the check-ins themselves, and how far the first pattern is. */
-function smallHTML(entry): string {
-  const all = visible(),
-    left = untilFirstPattern(all);
-  const bar = left
-    ? `<div class="done-prog"><span class="done-bar" aria-hidden="true"><i style="width:${Math.round(left.share * 100)}%"></i></span><span>${fa(left.left)} ${left.unit === 'entries' ? 'ردپا' : 'روز دیگه'} تا اولین الگو</span></div>`
-    : '';
-  return `<div class="done-small"><p class="done-sk">یه چیز کوچیک</p><p class="done-st">${esc(smallThing(entry, all))}</p>${bar}</div>`;
 }
 /**
  * The one small celebration in the app: as the seed becomes today's mark, today lifts a little and settles with a

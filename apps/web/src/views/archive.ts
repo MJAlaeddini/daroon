@@ -36,8 +36,13 @@ export function archTitle() {
     return { main: J_MONTHS[j.jm - 1], yr: fa(j.jy) };
   }
   const s = weekStart(A.cursor),
-    e = keyAdd(s, 6),
-    js = jOfKey(s),
+    e = keyAdd(s, 6);
+  // on a phone the strip below already says which days; the title only says the month
+  if (!isWide()) {
+    const j = jOfKey(A.sel >= s && A.sel <= e ? A.sel : A.cursor);
+    return { main: J_MONTHS[j.jm - 1], yr: fa(j.jy) };
+  }
+  const js = jOfKey(s),
     je = jOfKey(e);
   return {
     main:
@@ -78,7 +83,7 @@ export function vArchive() {
   return `<div class="a-grid">
     <div class="a-main">
       <div class="a-head">
-        <h1 class="a-title r" style="--i:0"><span class="vh">ردپای من</span><button class="title-jump" data-act="toggleJump" aria-expanded="${A.jump}" id="archTitle">${t.main} <span class="yr num">${t.yr}</span>${IC.down}</button></h1>
+        <h1 class="a-title r" style="--i:0"><span class="vh">ردپای من</span><button class="title-jump" data-act="toggleJump" aria-expanded="${A.jump}" id="archTitle">${t.main} ${isWide() || t.yr !== fa(jOfKey(todayKey()).jy) ? `<span class="yr num">${t.yr}</span>` : ''}${IC.down}</button></h1>
         <span></span>
         <div class="a-ctrls">
           <div class="seg" role="group" aria-label="نمای تقویم"><button data-act="mode" data-m="month" aria-pressed="${A.mode === 'month'}">ماه</button><button data-act="mode" data-m="week" aria-pressed="${A.mode === 'week'}">هفته</button></div>
@@ -127,15 +132,7 @@ export function monthHTML() {
     cells += `<button class="day ${list.length ? 'has' : ''} ${k === tk ? 'is-today' : ''} ${k === A.sel ? 'is-sel' : ''} ${k > tk ? 'is-future' : ''} ${list.length && !named ? 'is-unnamed' : ''}" data-day="${k}" aria-label="${dayLabel(k, list)}" aria-pressed="${k === A.sel}" ${k === tk ? 'aria-current="date"' : ''} tabindex="${k === A.sel || (d === 1 && !A.sel.startsWith(first.slice(0, 7))) ? 0 : -1}" style="${dayTint(k)}">
       <span class="aura" aria-hidden="true"></span><span class="dn">${fa(d)}</span><span class="trw">${list.length ? traceImg(daySpec(k)) : ''}</span></button>`;
   }
-  return `<div class="cal-wd" aria-hidden="true">${WD_S.map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid" id="calGrid" role="group" aria-label="روزهای ${J_MONTHS[j.jm - 1]} ${fa(j.jy)}">${cells}</div>${isWide() ? '' : monthSum(j.jy, j.jm) + dayCardHTML(A.sel)}`;
-}
-/** The month in a sentence: how many of its days hold a check-in, and what came up most. */
-function monthSum(jy: number, jm: number): string {
-  const days = Array.from({ length: jMonthLen(jy, jm) }, (_, i) => keyOfJ(jy, jm, i + 1)),
-    held = days.filter((k) => dayList(k).length).length;
-  if (!held) return `<p class="msum">${days[0] > todayKey() ? 'این ماه هنوز نیومده.' : 'این ماه ردپایی نداره.'}</p>`;
-  const top = aggregate(days.flatMap(dayList), days[0]).items.slice(0, 2);
-  return `<p class="msum">${fa(held)} روزِ ${J_MONTHS[jm - 1]} ردپا داره${top.length ? `؛ بیشتر از همه ${top.map((x) => `«${esc(labelOf(x.key))}»`).join(' و ')}` : ''}.</p>`;
+  return `<div class="cal-wd" aria-hidden="true">${WD_S.map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-grid" id="calGrid" role="group" aria-label="روزهای ${J_MONTHS[j.jm - 1]} ${fa(j.jy)}">${cells}</div>${isWide() ? '' : dayCardHTML(A.sel)}`;
 }
 /** The chosen day under the month: its stone, its date and its feelings; a touch opens the day. */
 function dayCardHTML(k: string): string {
@@ -258,55 +255,44 @@ export function entryHTML(e, next?) {
 }
 /**
  * One check-in opened on its own: the living sculpture of that moment, when it was, its feelings, where, the whole
- * note, then what can be done with it. When the day has several, the top bar steps between them; opened from the
- * day's sheet, it also leads back to the day.
+ * note, then what can be done with it. Opened from the day's sheet, it also leads back to the day.
  */
 export function entryDetailHTML(e, back = false) {
-  const list = dayList(e.day),
-    i = list.findIndex((x) => x.id === e.id),
-    n = list.length,
-    t = fa(e.time),
+  const t = fa(e.time),
     j = jOfKey(e.day),
     scenes = (e.scenes || []).filter(isScene).map((s) => SCENES[s]);
   /* each feeling says how strong it was (after a space, or the Persian letters would join); a check-in without a word,
      or from before that was asked, says it once */
   const perFeeling = e.emotions.some((x) => isLevel(x.level)),
     whole = perFeeling ? '' : LEVEL_LABEL[e.level] || INTENSITY_LABEL[e.intensity];
-  /* how strong it was, where, and the small question's answer: one row of the same quiet capsules */
-  const tags = [
+  /* how strong it was, and the small question's answer: quiet lines, only when there is something in them */
+  const more = [
     ...(whole ? [`پررنگی ${whole}`] : []),
-    ...scenes,
-    ...(e.meaning && MEANING[e.meaning.q]
-      ? [`${MEANING[e.meaning.q].ask.replace('؟', '')}؟ ${ANSWER_LABEL[e.meaning.a]}`]
-      : []),
+    ...e.emotions
+      .filter((x) => isLevel(x.level))
+      .map((x) => `${e.emotions.length > 1 ? esc(labelOf(x.key)) : 'پررنگی'} ${LEVEL_LABEL[x.level]}`),
   ];
-  const feels = e.emotions.length
-    ? e.emotions
-        .map(
-          (x) =>
-            `<span style="--c1:${palFor(x.key, x.color)[1]}">${esc(labelOf(x.key))}${isLevel(x.level) ? ` <small>${LEVEL_LABEL[x.level]}</small>` : ''}</span>`,
-        )
-        .join('')
-    : '<span class="un">حالی بی‌نام</span>';
-  const pager =
-    n > 1
-      ? `<span class="ed-pager"><button class="ib" data-act="entGo" data-d="-1" aria-label="ردپای قبلی" ${i <= 0 ? 'disabled' : ''}>${IC.prev}</button><span class="num" aria-live="polite">${fa(i + 1)} از ${fa(n)}</span><button class="ib" data-act="entGo" data-d="1" aria-label="ردپای بعدی" ${i >= n - 1 ? 'disabled' : ''}>${IC.next}</button></span>`
-      : '<span></span>';
-  return `<div class="sheet-top ed-top">${back ? `<button class="back" data-act="entBack">${IC.back}روز</button>` : '<span></span>'}${pager}<button class="quiet" data-act="closeSheet">بستن</button></div>
+  const said =
+    e.meaning && MEANING[e.meaning.q]
+      ? `${MEANING[e.meaning.q].ask.replace('؟', '')}؟ ${ANSWER_LABEL[e.meaning.a]}`
+      : '';
+  const words = e.emotions.length ? e.emotions.map((x) => esc(labelOf(x.key))).join('، ') : 'حالی بی‌نام';
+  const line = (parts: string[]) => `<p class="ed-line">${parts.map((s) => `<span>${s}</span>`).join('')}</p>`;
+  return `<div class="sheet-top ed-top">${back ? `<button class="back" data-act="entBack">${IC.back}روز</button>` : '<span></span>'}<button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
     <div class="sheet-scroll edv">
       <div class="ed-stage"><div class="anchor-ent" data-anchor data-over data-scale=".5"></div></div>
       <div class="ed-info">
-        <h2 class="ed-title" tabindex="-1" data-autofocus>${WD[wdIndex(e.day)]}، ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}<span class="ed-time">ساعت <span class="num">${t}</span></span></h2>
-        <p class="ent-feels ed-feels">${feels}</p>
-        ${tags.length ? `<p class="ed-scenes">${tags.map((s) => `<span>${esc(s)}</span>`).join('')}</p>` : ''}
+        <h2 class="ed-title" tabindex="-1" data-autofocus>${words}</h2>
+        ${line([`${WD[wdIndex(e.day)]} ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}، <span class="num">${t}</span>`, ...scenes])}
+        ${more.length ? line(more) : ''}
+        ${said ? line([said]) : ''}
         ${ctxLine(e.context)}
         ${e.note ? `<p class="ed-note">${esc(e.note)}</p>` : ''}
-        ${e.demo ? '<p class="ed-demo">این یه ردپای نمونه‌ست.</p>' : ''}
       </div>
-      <div class="ed-acts">
-        <button class="ed-edit" data-act="edit" data-id="${e.id}">${IC.edit}ویرایش</button>
-        <button class="ed-del" data-act="askDel" data-id="${e.id}" aria-label="حذف این ردپا">${IC.trash}<span class="ed-del-l">حذف</span><span class="ed-del-q" aria-hidden="true">حذف؟</span></button>
-      </div>
+      <div class="ed-acts"><div class="duo">
+        <button class="quiet ed-del" data-act="askDel" data-id="${e.id}" aria-label="حذف این ردپا"><span class="ed-del-l">حذف</span><span class="ed-del-q" aria-hidden="true">حذف بشه؟</span></button>
+        <button class="primary" data-act="edit" data-id="${e.id}"><span>ویرایش</span></button>
+      </div></div>
     </div>`;
 }
 /** The day's entries (or what to say when there are none), shared by the day detail and the phone week view. */

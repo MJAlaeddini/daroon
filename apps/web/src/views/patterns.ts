@@ -114,16 +114,26 @@ export function monthsPage() {
     newer: S.pat.mOff > 0,
   };
 }
-/** The shelf of weeks: each with its stone and its story's title; the four newest, and more on asking. */
+/** The weeks that were told: each with its stone and its title. On a phone they are one quiet row that scrolls sideways. */
 export function storiesRow() {
-  const max = S.pat.shelf || 4,
+  const wide = isWide(),
+    max = wide ? S.pat.shelf || 4 : 12,
     weeks = toldWeeks(max + 1);
   if (!weeks.length) return '';
+  const when = (w: string) => (w === weekStart(todayKey()) ? 'این هفته' : weekRange(w, false));
+  if (!wide)
+    return `<section class="p-lite"><h2>داستان هفته‌ها</h2><div class="p-weeks">${weeks
+      .slice(0, max)
+      .map(
+        (w) =>
+          `<button class="book" data-act="weekStory" data-w="${w}" aria-label="${esc(taleOf(w).title)}، ${when(w)}">${weekStone(w)}<span>${when(w)}</span></button>`,
+      )
+      .join('')}</div></section>`;
   const books = weeks
     .slice(0, max)
     .map(
       (w) =>
-        `<button class="book" data-act="weekStory" data-w="${w}">${weekStone(w)}<b>${esc(taleOf(w).title)}</b><span>${w === weekStart(todayKey()) ? 'این هفته' : weekRange(w, false)}</span></button>`,
+        `<button class="book" data-act="weekStory" data-w="${w}">${weekStone(w)}<b>${esc(taleOf(w).title)}</b><span>${when(w)}</span></button>`,
     )
     .join('');
   return `<section class="p-sec card wide p-stories"><div class="p-sec-h"><h2>قفسه‌ی هفته‌ها</h2>${weeks.length > max && max < 12 ? '<button class="link" data-act="storyShelf">هفته‌های قبل</button>' : ''}</div><div class="shelf">${books}</div></section>`;
@@ -141,33 +151,42 @@ export function shownPatterns(): Pattern[] {
     .filter((p) => said[p.id]?.verdict !== 'no')
     .slice(0, 2);
 }
-export function insightHTML(p: Pattern, i = 0) {
+/** What a pattern was counted from: how often the feeling came in that setting, and in all the others. */
+function evidence(p: Pattern): string {
+  const pct = (a: number, b: number) => `${Math.max(4, (a / b) * 100).toFixed(1)}%`;
+  return `<div class="ins-ev">
+      <div class="ins-row"><span class="ins-l">${SCENES[p.scene]}</span><span class="n num">${fa(p.hits)} از ${fa(p.group)}</span><span class="ins-bar" aria-hidden="true"><i style="--p:${pct(p.hits, p.group)}"></i></span></div>
+      <div class="ins-row dim"><span class="ins-l">بقیه‌ی وقتا</span><span class="n num">${fa(p.elsewhere)} از ${fa(p.others)}</span><span class="ins-bar" aria-hidden="true"><i style="--p:${pct(p.elsewhere, p.others)}"></i></span></div>
+    </div>`;
+}
+/** One pattern: its sentence, with what it was counted from (`ev`) and the question whether it rings true (`ask`). */
+export function insightHTML(p: Pattern, { ev = false, ask = true } = {}) {
   const label = esc(labelOf(p.key)),
-    pct = (a: number, b: number) => `${Math.max(4, (a / b) * 100).toFixed(1)}%`,
     v = DB.insights?.[p.id]?.verdict;
-  // the feeling's own stone, its colour washing the corner; the word as a capsule; the first one shows its evidence as
-  // two soft bars, the next only says it
+  // the feeling's own stone, its colour washing the corner; the word as a capsule
   return `<li class="ins" data-id="${esc(p.id)}" style="${cvars(p.key)}">
     <div class="ins-top"><span class="ins-art" aria-hidden="true">${traceImg({ items: [{ key: p.key, color: null }], neutral: 0, seed: 0.37 })}</span>
       <p class="ins-say">وقتی <b>${SCENE_WHEN[p.scene]}</b>، <span class="ins-w">${label}</span> بیشتر اومده.</p></div>
+    ${ev ? evidence(p) : ''}
     ${
-      i
+      !ask
         ? ''
-        : `<div class="ins-ev">
-      <div class="ins-row"><span class="ins-l">${SCENES[p.scene]}</span><span class="n num">${fa(p.hits)} از ${fa(p.group)}</span><span class="ins-bar" aria-hidden="true"><i style="--p:${pct(p.hits, p.group)}"></i></span></div>
-      <div class="ins-row dim"><span class="ins-l">بقیه‌ی وقتا</span><span class="n num">${fa(p.elsewhere)} از ${fa(p.others)}</span><span class="ins-bar" aria-hidden="true"><i style="--p:${pct(p.elsewhere, p.others)}"></i></span></div>
-    </div>`
+        : `<div class="ins-ask" role="group" aria-label="با تجربه‌ات جوره؟"><span>با تجربه‌ات جوره؟</span><span class="seg">${VERDICTS.map(
+            ([k, l]) =>
+              `<button data-act="verdict" data-id="${esc(p.id)}" data-v="${k}" aria-pressed="${v === k}">${l}</button>`,
+          ).join('')}</span></div>`
     }
-    <div class="ins-ask" role="group" aria-label="با تجربه‌ات جوره؟"><span>با تجربه‌ات جوره؟</span><span class="seg">${VERDICTS.map(
-      ([k, l]) =>
-        `<button data-act="verdict" data-id="${esc(p.id)}" data-v="${k}" aria-pressed="${v === k}">${l}</button>`,
-    ).join('')}</span></div>
   </li>`;
 }
 export function insightsCard() {
   const list = shownPatterns();
   if (!list.length) return '';
-  return `<section class="p-sec card wide p-ins"><div class="p-sec-h"><h2>چیزی که تکرار شده</h2></div><ul class="ins-list">${list.map((p, i) => insightHTML(p, i)).join('')}</ul></section>`;
+  // on a phone one at a time: the first one still to be answered
+  if (!isWide()) {
+    const p = list.find((x) => !DB.insights?.[x.id]) ?? list[0];
+    return `<section class="p-ins one"><ul class="ins-list">${insightHTML(p)}</ul></section>`;
+  }
+  return `<section class="p-sec card wide p-ins"><div class="p-sec-h"><h2>چیزی که تکرار شده</h2></div><ul class="ins-list">${list.map((p, i) => insightHTML(p, { ev: !i })).join('')}</ul></section>`;
 }
 /** A feeling's own stone, small, beside its word. */
 const stoneOf = (...keys: string[]) =>
@@ -177,56 +196,94 @@ function pairArt(a: string, b: string): string {
   const f = toFeelings({ items: [{ key: a }, { key: b }] });
   return f.length < 2 || resolveState(f).painted ? stoneOf(a, b) : stoneOf(a) + stoneOf(b);
 }
-export function vPatterns() {
-  const D = patternData(),
-    R = S.pat.range,
-    wide = isWide(),
-    M = wide ? monthsPage() : null;
-  const seg = `<div class="seg" role="group" aria-label="بازه">${[
+const rangeSeg = () =>
+  `<div class="seg" role="group" aria-label="بازه">${[
     [30, '۳۰ روز'],
     [90, '۹۰ روز'],
     [0, 'همه'],
   ]
-    .map(([v, l]) => `<button data-act="range" data-r="${v}" aria-pressed="${R === v}">${l}</button>`)
+    .map(([v, l]) => `<button data-act="range" data-r="${v}" aria-pressed="${S.pat.range === v}">${l}</button>`)
     .join('')}</div>`;
-  const head = `<div class="p-head"><div class="p-head-txt"><h1 class="ed r" style="--i:0" tabindex="-1" data-autofocus>الگوها</h1>
-    <p class="lede r" style="--i:1">شمردنِ ردپاهات؛ نه تحلیل، نه تشخیص.</p></div>
-    </div>`;
-  // the calendar of marks is one tap away in the archive; on a phone it isn't repeated here
-  const months = !M
-    ? ''
-    : `<section class="p-sec card wide p-months"><div class="p-sec-h"><h2>ردپای روزها</h2><div class="navbtns"><button class="ib" data-act="pm" data-d="1" ${M.older ? '' : 'disabled'} aria-label="ماه‌های قبل">${IC.prev}</button><button class="ib" data-act="pm" data-d="-1" ${M.newer ? '' : 'disabled'} aria-label="ماه‌های بعد">${IC.next}</button></div></div>
-    <div class="mcals" id="mcals" style="--n:${M.n}">${M.html}</div></section>`;
-  const days = new Set(D.list.map((e) => e.day)).size;
+type Data = ReturnType<typeof patternData>;
+function statsHTML(D: Data): string {
   const stat = (n: number, l: string) => `<div class="p-stat"><b class="num">${fa(n)}</b><span>${l}</span></div>`;
-  const range = `<section class="p-sec card wide p-range"><div class="p-sec-h"><h2>شمارش انتخاب‌ها</h2>${seg}</div>
-    <div class="p-stats">${stat(D.list.length, 'ردپا')}${stat(days, 'روز')}${stat(D.top.length, 'کلمه‌ی متفاوت')}</div></section>`;
-  if (D.named.length < 3)
-    return (
-      head +
-      `<div class="p-grid">${insightsCard()}${storiesRow()}${months}${range}<p class="fine p-empty">در این بازه هنوز ردپای کافی برای شمردن نیست.</p></div>`
-    );
-  const maxF = D.top[0][1];
-  const freq = D.top
-    .slice(0, wide ? 7 : 5)
+  return `<div class="p-stats">${stat(D.list.length, 'ردپا')}${stat(new Set(D.list.map((e) => e.day)).size, 'روز')}${stat(D.top.length, 'کلمه‌ی متفاوت')}</div>`;
+}
+/** The words chosen most, each with its stone and a line as long as its share of the first. */
+function freqHTML(D: Data, max: number): string {
+  return `<ul class="freq">${D.top
+    .slice(0, max)
     .map(
       ([k, n]) =>
-        `<li style="${cvars(k)}"><span class="w">${stoneOf(k)}<span>${esc(labelOf(k))}</span></span><span class="filament" aria-hidden="true"><i style="--p:${Math.max(6, (n / maxF) * 100).toFixed(1)}%"></i></span><span class="n num">${fa(n)} بار</span></li>`,
+        `<li style="${cvars(k)}"><span class="w">${stoneOf(k)}<span>${esc(labelOf(k))}</span></span><span class="filament" aria-hidden="true"><i style="--p:${Math.max(6, (n / D.top[0][1]) * 100).toFixed(1)}%"></i></span><span class="n num">${fa(n)} بار</span></li>`,
     )
-    .join('');
-  const pairs = D.pairs
-    .slice(0, wide ? 5 : 3)
+    .join('')}</ul>`;
+}
+function pairsHTML(D: Data, max: number): string {
+  const li = D.pairs
+    .slice(0, max)
     .map(([p, n]) => {
       const [a, b] = p.split('|');
       return `<li><span class="pg">${pairArt(a, b)}</span><span class="pr-w">${esc(labelOf(a))} و ${esc(labelOf(b))}</span><span class="n num">${fa(n)} بار</span></li>`;
     })
     .join('');
+  return li ? `<ul class="pairs">${li}</ul>` : '<p class="fine">هنوز ردپایی با چند کلمه در این بازه نیست.</p>';
+}
+const FEW = 'در این بازه هنوز ردپای کافی برای شمردن نیست.';
+
+/** On a phone: one pattern, the told weeks, the three words that came most; every number waits behind one link. */
+function phonePatterns(head: string): string {
+  const D = patternData();
+  const most =
+    D.named.length < 3
+      ? ''
+      : `<div class="p-top">${D.top
+          .slice(0, 3)
+          .map(([k]) => `<span>${stoneOf(k)}<b>${esc(labelOf(k))}</b></span>`)
+          .join('')}</div>`;
+  return `${head}<div class="p-grid">${insightsCard()}${storiesRow()}
+    <section class="p-lite"><div class="p-sec-h"><h2>بیشتر از همه</h2><button class="link" data-act="counts">همه‌ی شمارش‌ها</button></div>${most || `<p class="fine">${FEW}</p>`}</section></div>`;
+}
+/** «همه‌ی شمارش‌ها», the sheet behind that link (ui/sheets.ts): the range, the numbers, and what the patterns rest on. */
+export function countsHTML(): string {
+  const D = patternData(),
+    pats = shownPatterns();
+  return `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>همه‌ی شمارش‌ها</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
+  <div class="sheet-scroll counts">${rangeSeg()}${statsHTML(D)}
+    ${
+      D.named.length < 3
+        ? `<p class="fine">${FEW}</p>`
+        : `<section class="p-sec"><h3>کلمه‌هایی که بیشتر برگزیدی</h3>${freqHTML(D, 5)}</section>
+    <section class="p-sec"><h3>احساس‌هایی که کنار هم اومدن</h3>${pairsHTML(D, 3)}</section>`
+    }
+    ${pats.length ? `<section class="p-sec"><h3>الگوها از کجا اومدن</h3><p class="fine">از همه‌ی ردپاهات؛ نه تحلیل، نه تشخیص.</p><ul class="ins-list">${pats.map((p) => insightHTML(p, { ev: true, ask: false })).join('')}</ul></section>` : ''}
+  </div>`;
+}
+export function vPatterns() {
+  if (!isWide())
+    return phonePatterns(
+      '<div class="p-head"><h1 class="ed r" style="--i:0" tabindex="-1" data-autofocus>الگوها</h1></div>',
+    );
+  const D = patternData(),
+    M = monthsPage();
+  const head = `<div class="p-head"><div class="p-head-txt"><h1 class="ed r" style="--i:0" tabindex="-1" data-autofocus>الگوها</h1>
+    <p class="lede r" style="--i:1">شمردنِ ردپاهات؛ نه تحلیل، نه تشخیص.</p></div>
+    </div>`;
+  const months = `<section class="p-sec card wide p-months"><div class="p-sec-h"><h2>ردپای روزها</h2><div class="navbtns"><button class="ib" data-act="pm" data-d="1" ${M.older ? '' : 'disabled'} aria-label="ماه‌های قبل">${IC.prev}</button><button class="ib" data-act="pm" data-d="-1" ${M.newer ? '' : 'disabled'} aria-label="ماه‌های بعد">${IC.next}</button></div></div>
+    <div class="mcals" id="mcals" style="--n:${M.n}">${M.html}</div></section>`;
+  const range = `<section class="p-sec card wide p-range"><div class="p-sec-h"><h2>شمارش انتخاب‌ها</h2>${rangeSeg()}</div>
+    ${statsHTML(D)}</section>`;
+  if (D.named.length < 3)
+    return (
+      head +
+      `<div class="p-grid">${insightsCard()}${storiesRow()}${months}${range}<p class="fine p-empty">${FEW}</p></div>`
+    );
   return (
     head +
     `<div class="p-grid">${insightsCard()}${storiesRow()}${months}
     ${range}
-    <section class="p-sec card"><h2>کلمه‌هایی که بیشتر برگزیدی</h2><ul class="freq">${freq}</ul></section>
-    <section class="p-sec card"><h2>احساس‌هایی که کنار هم اومدن</h2>${pairs ? `<ul class="pairs">${pairs}</ul>` : '<p class="fine">هنوز ردپایی با چند کلمه در این بازه نیست.</p>'}</section>
+    <section class="p-sec card"><h2>کلمه‌هایی که بیشتر برگزیدی</h2>${freqHTML(D, 7)}</section>
+    <section class="p-sec card"><h2>احساس‌هایی که کنار هم اومدن</h2>${pairsHTML(D, 5)}</section>
   </div>`
   );
 }

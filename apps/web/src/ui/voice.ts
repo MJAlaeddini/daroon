@@ -44,7 +44,8 @@ const grid = () => $('.view:not(.leaving) .r-grid[data-step="note"]') as HTMLEle
 const note = () => $('#noteInput') as HTMLTextAreaElement | null;
 
 /* ───────── what the note step writes (views/reflect.ts) ───────── */
-export const voiceHint = () => (able ? 'بنویس یا بگو؛ یه کلمه هم کافیه.' : 'هرچی اومد تو ذهنت؛ یه کلمه هم کافیه.');
+/** What the empty field says; the line under the question stays empty until there is something to say. */
+export const voiceHint = () => (able ? 'بنویس یا بگو…' : 'هرچی اومد تو ذهنت…');
 const micLabel = () => (progress === null ? 'با صدا بگو' : `آماده کردن صدا، ${fa(Math.round(progress * 100))} درصد`);
 export function voiceButton(): string {
   if (!able) return '';
@@ -314,7 +315,7 @@ function take(show: boolean) {
   if (any) setNote(whole());
   if (!any || !show) {
     words = [];
-    title(NOTE_ASK, voiceHint());
+    title(NOTE_ASK, '');
     setState('idle');
     return any;
   }
@@ -413,7 +414,7 @@ function cancel() {
   now?.drop();
   closeUp();
   foot(null);
-  title(NOTE_ASK, voiceHint());
+  title(NOTE_ASK, '');
   setState('idle');
   $('.mic')?.focus({ preventScroll: true });
 }
@@ -491,7 +492,7 @@ function get() {
     () => {
       ready = true;
       // the sheet was closed to write meanwhile: the line under the question says it
-      if (over('ready') && state === 'idle') title(NOTE_ASK, 'آماده‌ام؛ بزن روی میکروفون و بگو.');
+      if (over('ready') && state === 'idle') toast('آماده‌ام؛ بزن روی میکروفون و بگو.');
       haptic(10);
     },
     () => {

@@ -21,7 +21,7 @@ window.__acc = {
   bgOf(el){ while (el && el.nodeType === 1){ const cs = getComputedStyle(el); const bg = cs.backgroundColor; const l = this.lum(bg); if (l && l.a > .85) return bg; if (cs.backgroundImage !== 'none' && !el.matches('body,html')) return 'IMG'; el = el.parentElement; } return getComputedStyle(document.body).backgroundColor; },
   layout(){ const W = innerWidth, issues = { hscroll: document.documentElement.scrollWidth > W + 1, offscreen: [], clipped: [], smallTargets: [], overlapsBtn: [], lowContrast: [], tinyText: [] };
     const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && this.effOpacity(el) > .5; };
-    for (const el of this.textEls(document.body)){ if (!vis(el)) continue; const r = el.getBoundingClientRect(); const inScroll = el.closest('.srow,.weave-wrap,.sheet-scroll');
+    for (const el of this.textEls(document.body)){ if (!vis(el)) continue; const r = el.getBoundingClientRect(); const inScroll = el.closest('.srow,.weave-wrap,.sheet-scroll,.p-weeks');
       if (!inScroll && (r.right > W + 1 || r.left < -1) && !el.closest('.st-frame,.flyer')) issues.offscreen.push(el.textContent.trim().slice(0, 30) + ` [${Math.round(r.left)}..${Math.round(r.right)}]`);
       const cs = getComputedStyle(el); const fs = parseFloat(cs.fontSize); if (fs < 12) issues.tinyText.push(el.textContent.trim().slice(0, 24) + ' ' + fs + 'px');
       if (!el.matches('.vh') && (cs.overflow.includes('hidden') || cs.overflow.includes('clip')) && el.scrollWidth > el.clientWidth + 1) issues.clipped.push(el.textContent.trim().slice(0, 30));

@@ -27,13 +27,15 @@ import {
   backToDay,
   closeSheet,
   fillDaySheet,
+  fillCounts,
   gotoSetPage,
+  openCounts,
   openDaySheet,
   openEntry,
   openSettings,
   refreshSettings,
-  stepEntry,
 } from './ui/sheets';
+import { aboutFrom, turnAbout } from './ui/about';
 import { applyTheme, themeChanged } from './ui/theme';
 import { toast } from './ui/toast';
 import { dayDetailHTML, jumpHTML } from './views/archive';
@@ -338,18 +340,6 @@ export const ACT = {
     ).onfinish = () => renderView({ quiet: true });
   },
   /* ── the check-in, step by step (views/reflect.ts) ── */
-  /* a sentence starter goes where the note continues, and the caret waits after it */
-  noteStart(el) {
-    const t = $('#noteInput');
-    if (!t) return;
-    const v = t.value.replace(/\s+$/, '');
-    t.value = `${v}${v ? '\n' : ''}${el.dataset.t} `;
-    S.draft.note = t.value;
-    fitNote();
-    t.focus();
-    t.setSelectionRange(t.value.length, t.value.length);
-    haptic(6);
-  },
   rNext() {
     goStep(S.draft.step + 1);
   },
@@ -561,9 +551,6 @@ export const ACT = {
     const mark = el.closest('.ent')?.querySelector('.ent-mark');
     openEntry(el.dataset.id, mark);
   },
-  entGo(el) {
-    stepEntry(+el.dataset.d);
-  },
   entBack() {
     backToDay();
   },
@@ -604,7 +591,8 @@ export const ACT = {
   },
   range(el) {
     S.pat.range = +el.dataset.r;
-    renderView({ quiet: true });
+    if (S.sheet === 'counts') fillCounts();
+    else renderView({ quiet: true });
   },
   pm(el) {
     S.pat.mOff += +el.dataset.d;
@@ -628,20 +616,23 @@ export const ACT = {
       setTimeout(() => S.view === 'today' && !S.sheet && offerKeep(), 900);
     });
   },
-  doneArchive() {
-    closeDone(() => {
-      const k = todayKey();
-      S.arch.sel = k;
-      S.arch.cursor = k;
-      S.arch.mode = 'week';
-      go('archive', { push: false });
-    });
-  },
   setPage() {
     gotoSetPage('settings');
   },
   aboutPage() {
+    aboutFrom(0);
     gotoSetPage('about');
+  },
+  /* from the research, back to the card that led there */
+  aboutBack() {
+    aboutFrom('last');
+    gotoSetPage('about');
+  },
+  aboutTurn(el) {
+    turnAbout(+el.dataset.d);
+  },
+  researchPage() {
+    gotoSetPage('research');
   },
   accountPage() {
     gotoSetPage('account');
@@ -722,6 +713,10 @@ export const ACT = {
   storyShelf() {
     S.pat.shelf = 12;
     renderView({ quiet: true });
+  },
+  /** «همه‌ی شمارش‌ها»: the numbers behind the patterns page, in a sheet (phone) */
+  counts() {
+    openCounts();
   },
   storyClose() {
     closeStory();

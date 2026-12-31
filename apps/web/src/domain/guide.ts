@@ -2,13 +2,13 @@ import { S } from '../state/app';
 
 /* ═════════════════════════ guided discovery (deterministic, no AI) ═════════════════════════ */
 export const Q1 = {
-  q: 'از یه جای ساده شروع کنیم: الان کدوم بیشتر شبیه حالته؟',
+  q: 'الان کدوم به حالت نزدیک‌تره؟',
   opts: [
     { id: 'event', t: 'یه اتفاق از ذهنم بیرون نمی‌ره', mod: { sep: 0.05 } },
     { id: 'thoughts', t: 'ذهنم شلوغه', mod: { tens: 0.2, freq: 0.2, turb: 0.1 } },
     { id: 'body', t: 'بیشتر توی تنم حسش می‌کنم', mod: { coh: 0.1, exp: -0.05 } },
     { id: 'vague', t: 'یه حالیه که نمی‌دونم چیه', mod: { diff: 0.15, sep: 0.1 } },
-    { id: 'none', t: 'هیچ‌کدوم؛ نمی‌دونم', mod: {} },
+    { id: 'none', t: 'هیچ‌کدوم', mod: {} },
   ],
 };
 export const Q2 = {

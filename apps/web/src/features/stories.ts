@@ -88,7 +88,7 @@ export function toldWeeks(max: number): string[] {
 /* ───────── drawing ───────── */
 
 /** A stone drawn large for a page. Its painting may still be loading: it is put in as soon as it can be drawn. */
-function stone(spec: Spec, cls = '', size = 560): string {
+export function stone(spec: Spec, cls = '', size = 560): string {
   const k = 'S' + size + traceKey(spec),
     dark = isDark();
   if (!TR.has(k)) drawLater(k, () => renderTraceNow(spec, size, 0.62, dark));
