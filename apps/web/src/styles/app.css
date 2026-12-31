@@ -3010,6 +3010,9 @@ body[data-view='guide'] #views {
   background: var(--surface-2);
 }
 /* only offered when you have wandered away from today */
+.ib:disabled {
+  opacity: 0.35;
+}
 .today-btn:disabled {
   display: none;
 }
@@ -3848,20 +3851,6 @@ body[data-view='guide'] #views {
   gap: 12px;
   align-items: center;
 }
-.p-head .anchor-pat {
-  width: 104px;
-  height: 104px;
-}
-.p-head-txt {
-  display: grid;
-  gap: 8px;
-}
-.p-cap {
-  font-size: var(--t-1);
-  color: var(--ink-3);
-  margin: 0;
-  max-width: 30ch;
-}
 .p-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -4010,18 +3999,7 @@ body[data-view='guide'] #views {
   color: var(--ink-3);
   white-space: nowrap;
 }
-/* patterns that came up more often in one setting: each its own soft panel, coloured by its feeling. The section
-   itself is no card, so the panels are not boxes inside a box */
-.p-ins.card {
-  padding: 4px 0 0;
-  background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-}
-.p-ins .p-sec-h {
-  padding-inline: 4px;
-}
+/* a pattern in the sheet its tile opens, and in the counts: a soft panel coloured by its feeling */
 .ins-list {
   list-style: none;
   margin: 0;
@@ -4146,12 +4124,6 @@ body[data-view='guide'] #views {
   border-radius: 999px;
   background: color-mix(in oklab, var(--c1) 34%, var(--surface));
   box-shadow: none;
-}
-@media (min-width: 1000px) {
-  /* two patterns sit side by side rather than stretching across the page */
-  .ins-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 .pairs {
   list-style: none;
@@ -4279,9 +4251,11 @@ body[data-view='guide'] #views {
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
   gap: 24px 32px;
 }
+.tiles.slide-r,
 .mcals.slide-r {
   animation: slideR 0.45s var(--ease);
 }
+.tiles.slide-l,
 .mcals.slide-l {
   animation: slideL 0.45s var(--ease);
 }
@@ -4391,80 +4365,167 @@ body[data-view='guide'] #views {
   color: var(--ink);
   text-wrap: balance;
 }
-.p-head .anchor-pat {
-  width: 96px;
-  height: 96px;
-}
 
-/* on a phone the page is one pattern and two quiet rows; its numbers wait in a sheet */
-.p-lite {
+/* a month as glass tiles (views/tiles.ts): one tile one thing, its feeling's colour washing in from the corner. Words
+   stay in the text's own ink; the colour is carried by the wash, the bar and the stone */
+.tiles {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.tiles.more {
+  margin-top: 12px;
+}
+.tiles > :nth-child(1) {
+  --i: 1;
+}
+.tiles > :nth-child(2) {
+  --i: 2;
+}
+.tiles > :nth-child(3) {
+  --i: 3;
+}
+.tiles > :nth-child(4) {
+  --i: 4;
+}
+.tiles > :nth-child(n + 5),
+.tiles.more > .tile {
+  --i: 5;
+}
+.tile {
+  position: relative;
+  grid-column: 1 / -1;
+  display: grid;
+  align-content: center;
   gap: 8px;
   min-width: 0;
-  margin-top: 16px;
+  min-height: 88px;
+  padding: 16px;
+  overflow: hidden;
+  border-radius: var(--r-l);
+  text-align: start;
+  background:
+    radial-gradient(120% 130% at 100% 0, color-mix(in oklab, var(--c1, transparent) 26%, transparent), transparent 64%),
+    var(--glass);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-line),
+    inset 0 1px 0 var(--glass-hi),
+    var(--glass-shadow);
 }
-.p-lite h2 {
-  margin: 0;
+.tile.half {
+  grid-column: auto;
+  gap: 0;
+}
+.tile b {
+  display: block;
   font-family: var(--f-ed);
   font-size: var(--t-4);
   font-weight: 800;
-  line-height: 1.5;
-  min-height: 44px;
-  align-content: center;
+  line-height: 1.6;
+  color: var(--ink);
+  text-wrap: balance;
 }
-.p-weeks {
+.tile span {
+  display: block;
+  font-size: var(--t-2);
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+.tile .num {
+  display: inline;
+  font: inherit;
+  color: inherit;
+}
+.tile .st-art {
+  display: block;
+  max-width: none;
+}
+.tile.big {
+  grid-template-columns: minmax(0, 1fr) 140px;
+  align-items: center;
+  min-height: 168px;
+}
+.tile.big b {
+  font-size: var(--t-6);
+  line-height: 1.45;
+}
+.tile.big .st-art {
+  width: 164px;
+  height: 164px;
+  margin: -12px;
+}
+.tile.big.plain {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tile.row {
+  grid-template-columns: minmax(0, 1fr) 72px;
+  align-items: center;
+}
+.tile.row .st-art {
+  width: 88px;
+  height: 88px;
+  margin: -8px;
+}
+.tile.stay {
+  min-height: 120px;
+}
+.tile.stay b {
+  font-size: var(--t-6);
+}
+.tile .len {
+  display: block;
+  width: var(--l);
+  height: 8px;
+  border-radius: 999px;
+  background: var(--wc);
+}
+.tile.stay .len {
+  margin-top: 8px;
+}
+/* the light days of the month's four quarters: the first half steps back, the second carries the colour */
+.tile .bars {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% - 12px) / 4);
-  justify-content: start;
+  justify-content: center;
+  align-items: end;
   gap: 4px;
-  margin-inline: -16px;
-  padding-inline: 16px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: 16px;
-  scrollbar-width: none;
+  height: 56px;
 }
-.p-weeks::-webkit-scrollbar {
-  display: none;
+.tile .bars i {
+  width: 8px;
+  height: calc(var(--h) * 100%);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--wc) 38%, transparent);
 }
-.p-weeks .book {
-  scroll-snap-align: start;
-  gap: 0;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  white-space: nowrap;
+.tile .bars .late {
+  background: var(--wc);
 }
-.p-weeks .book .st-art {
-  width: 84px;
-  height: 84px;
-  margin: 0;
-}
-.p-top {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-}
-.p-top > span {
-  display: grid;
-  justify-items: center;
+.tile .dots {
+  display: flex;
   gap: 8px;
-  min-width: 0;
-  text-align: center;
 }
-.p-top .st {
-  width: 48px;
-  height: 48px;
+.tile .dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--line-2);
 }
-.p-top .st .tr {
-  width: 68px;
-  height: 68px;
+.tile .dots .on {
+  background: var(--ink-2);
+  box-shadow: none;
 }
-.p-top b {
+.tiles.more .tile {
+  min-height: 72px;
+}
+.tiles.more b {
   font-size: var(--t-3);
-  font-weight: 650;
-  line-height: 1.6;
+}
+.fine.p-only {
+  margin: 12px 0 0;
+  text-align: center;
 }
 .counts {
   display: grid;
@@ -5600,6 +5661,35 @@ body[data-flow='1'] .navfade {
     width: 150px;
     height: 150px;
   }
+  /* the month's tiles in one bento: the feeling of the month large, the rest beside it */
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-flow: dense;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .tile {
+    grid-column: span 2;
+    padding: 16px 24px;
+  }
+  .tile.big {
+    grid-row: span var(--n, 1);
+    grid-template-columns: minmax(0, 1fr) 40%;
+    min-height: 224px;
+  }
+  .tile.big.plain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tile.big.only {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .tile.big .st-art {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    scale: 1.12;
+  }
   .p-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
@@ -5612,9 +5702,6 @@ body[data-flow='1'] .navfade {
   }
   .p-range {
     order: 1;
-  }
-  .p-ins {
-    order: 2;
   }
   .p-months {
     order: 3;

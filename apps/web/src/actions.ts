@@ -30,6 +30,8 @@ import {
   fillCounts,
   gotoSetPage,
   openCounts,
+  openPattern,
+  openShelf,
   openDaySheet,
   openEntry,
   openSettings,
@@ -42,6 +44,7 @@ import { dayDetailHTML, jumpHTML } from './views/archive';
 import { trayHTML, wordColours } from './views/explore';
 import { breatheIn, breatheOut } from './features/breath';
 import { monthsPage, shownPatterns } from './views/patterns';
+import { monthShown, tilesPage } from './views/tiles';
 import { STEPS, armDiscard, reflectBody, reflectProgress, vReflect } from './views/reflect';
 import { haptic } from './ui/haptics';
 import { fitNote, settleVoice, voiceAct } from './ui/voice';
@@ -326,18 +329,10 @@ export const ACT = {
     const row = el.closest('.ins');
     row?.querySelectorAll('[data-act="verdict"]').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
     if (el.dataset.v !== 'no') return toast('ممنون؛ ثبت شد.');
-    // «نه»: the row (or the card, if it was the only one) folds away, the way a deleted entry does
+    // «نه»: the sheet closes, and the page goes on without that tile
     toast('باشه؛ دیگه نشونش نمی‌دیم.');
-    const target = row && row.parentElement?.children.length === 1 ? (row.closest('.card') as HTMLElement | null) : row;
-    if (!target || reduced()) return renderView({ quiet: true });
-    target.style.overflow = 'hidden';
-    target.animate(
-      [
-        { height: target.offsetHeight + 'px', opacity: 1 },
-        { height: '0px', opacity: 0, paddingBlock: '0px', marginBlock: '0px', borderWidth: '0px' },
-      ],
-      { duration: 340, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' },
-    ).onfinish = () => renderView({ quiet: true });
+    closeSheet();
+    renderView({ quiet: true });
   },
   /* ── the check-in, step by step (views/reflect.ts) ── */
   rNext() {
@@ -699,6 +694,7 @@ export const ACT = {
     deleteAccount();
   },
   weekStory(el) {
+    if (S.sheet === 'shelf') closeSheet(true);
     void weekStory(el.dataset.w);
   },
   storyNext() {
@@ -717,6 +713,30 @@ export const ACT = {
   /** «همه‌ی شمارش‌ها»: the numbers behind the patterns page, in a sheet (phone) */
   counts() {
     openCounts();
+  },
+  /** «داستان هفته‌ها»: the told weeks, in a sheet (phone) */
+  shelf() {
+    openShelf();
+  },
+  /** a pattern's tile: what it was counted from, and whether it rings true */
+  pattern(el) {
+    const p = shownPatterns().find((x) => x.id === el.dataset.id);
+    if (p) openPattern(p);
+  },
+  /** the tiles of the month before or after */
+  tm(el) {
+    const d = +el.dataset.d;
+    S.pat.month = monthShown() + d;
+    const T = tilesPage(),
+      box = $('#tiles');
+    $('#tlTitle').textContent = T.title;
+    box.innerHTML = T.html;
+    box.classList.remove('slide-l', 'slide-r');
+    void box.offsetWidth;
+    box.classList.add(d > 0 ? 'slide-l' : 'slide-r');
+    const [o, nw] = $$('[data-act="tm"]');
+    o.disabled = !T.older;
+    nw.disabled = !T.newer;
   },
   storyClose() {
     closeStory();

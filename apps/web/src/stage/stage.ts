@@ -202,12 +202,10 @@ export const easeIO = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2,
 export function positionStage(now: number, noShow?: boolean) {
   const holding = now < (Stage.hold || 0);
   const a = Stage.anchor;
-  if (!a || !a.isConnected) {
-    setShown(false);
-    return;
-  }
-  const r0 = a.getBoundingClientRect();
-  if (r0.width < 8) {
+  /* a page without a place for the stone ends its flight, or the page's marks would wait for it for ever */
+  const r0 = a?.isConnected ? a.getBoundingClientRect() : null;
+  if (!r0 || r0.width < 8) {
+    Stage.settled = true;
     setShown(false);
     return;
   }

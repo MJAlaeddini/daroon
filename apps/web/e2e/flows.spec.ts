@@ -181,16 +181,22 @@ test('a check-in can say who or what was around (two at most), and patterns take
   expect(await page.evaluate('__daroon.DB.entries.filter(e => !e.demo).map(e => e.scenes)')).toEqual([['work']]);
 
   // the samples lean worry towards work and missing towards being alone, so there is something to answer
+  await page.click('[data-act=doneClose]');
+  await settle(page, 900);
   await page.evaluate("__daroon.go('patterns', { push: false })");
   await settle(page, 1500);
-  const ids = () => page.$$eval('.ins', (l) => l.map((x) => (x as HTMLElement).dataset.id));
-  const before = await ids();
-  expect(before.length).toBeGreaterThan(0);
-  await tap(page, `.ins[data-id="${before[0]}"] [data-v=yes]`);
+  // its tile opens what it was counted from and asks whether it rings true
+  const id = () => page.evaluate(() => document.querySelector<HTMLElement>('.tile[data-act=pattern]')?.dataset.id);
+  const before = [await id()];
+  expect(before[0]).toBeTruthy();
+  await page.click('.tile[data-act=pattern]');
+  await expect(page.locator('#layer .ins-bar')).toHaveCount(2);
+  await settle(page, 500);
+  await page.click('#layer [data-v=yes]');
   expect(await page.evaluate(`__daroon.DB.insights[${JSON.stringify(before[0])}].verdict`)).toBe('yes');
-  await tap(page, `.ins[data-id="${before[0]}"] [data-v=no]`);
-  await settle(page, 900);
-  expect(await ids()).not.toContain(before[0]);
+  await page.click('#layer [data-v=no]');
+  await expect(page.locator('#layer .sheet')).toHaveCount(0);
+  await expect.poll(id).not.toBe(before[0]);
   const saved = (await page.evaluate(`__daroon.DB.insights[${JSON.stringify(before[0])}]`)) as {
     verdict: string;
     hits: number;
@@ -970,6 +976,8 @@ test('on Friday the week’s story waits on the home page; it is read, answered 
   await expect(page.locator('.week .wk-day')).toHaveCount(7);
   await page.click('.bottomnav [data-go=patterns]');
   await settle(page, 900);
+  await page.click('[data-act=shelf]');
+  await settle(page, 600);
   await page.click('.book');
   await settle(page, 600);
   for (let i = 0; i < 5; i++) {
@@ -979,6 +987,53 @@ test('on Friday the week’s story waits on the home page; it is read, answered 
   await expect(page.locator('#stLine')).toHaveValue('حرف زدن با دوستام');
   expect(sent.join('')).not.toContain('حرف زدن');
   expect(errors).toEqual([]);
+});
+
+test('a month is a few tiles, and the months before it are one tap away', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 900);
+  await page.click('.bottomnav [data-go=patterns]');
+  await settle(page, 900);
+  const title = page.locator('#tlTitle'),
+    first = await title.textContent();
+  expect(first).toMatch(/ِ تو$/);
+  await expect(page.locator('#tiles .tile.big')).toHaveCount(1);
+  await page.click('[data-act=tm][data-d="1"]');
+  await expect(title).not.toHaveText(first!);
+  // a pattern is counted over every check-in, so it stays with the latest month
+  await expect(page.locator('#tiles [data-act=pattern]')).toHaveCount(0);
+  await page.click('[data-act=tm][data-d="-1"]');
+  await expect(title).toHaveText(first!);
+  // with two written days there is nothing to tell yet, only how far along it is
+  await page.evaluate(() => {
+    const D = (window as any).__daroon,
+      day = D.todayKey();
+    D.DB.entries = D.DB.entries
+      .slice(0, 1)
+      .map((e: any) => ({ ...e, day, emotions: [{ key: 'امید', parent: 'امید' }] }));
+    delete D.S.pat.month;
+    D.go('today', { push: false });
+    D.go('patterns', { push: false });
+  });
+  await settle(page, 900);
+  await expect(page.locator('#tiles .tile')).toHaveCount(1);
+  await expect(page.locator('#tiles .dots .on')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('leaving while the stone is still flying does not leave the next page’s stones blank', async ({ page }) => {
+  await open(page);
+  await page.click('[data-act=loginSkip]');
+  await settle(page, 900);
+  await page.click('[data-act=startA]');
+  await page.waitForFunction('__daroon.Stage.settled === false');
+  await page.evaluate("__daroon.go('patterns', { push: false })");
+  const blank = () => page.$$eval('#tiles img', (l) => l.filter((i) => i.getAttribute('src')!.length < 200).length);
+  await expect(page.locator('#tiles img').first()).toBeAttached();
+  await expect.poll(blank).toBe(0);
 });
 
 test('about is four cards to leaf through, with the research behind the last; every count waits in one sheet', async ({
@@ -1022,7 +1077,7 @@ test('about is four cards to leaf through, with the research behind the last; ev
   await page.click('.bottomnav [data-go=patterns]');
   await settle(page, 1200);
   // one pattern at a time, and the whole page without scrolling
-  await expect(page.locator('.ins')).toHaveCount(1);
+  await expect(page.locator('.tile[data-act=pattern]')).toHaveCount(1);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   await page.click('[data-act=counts]');
   await settle(page, 600);

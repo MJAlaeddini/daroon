@@ -37,9 +37,19 @@ export const isScene = (s: string): s is SceneId => (SCENE_IDS as readonly strin
 /**
  * Thresholds, after the sociologist's draft: nothing before 20 check-ins over 8 days; a setting needs 5 check-ins
  * of its own and 8 elsewhere to compare with; the feeling must appear at least 4 times there and in a share at
- * least 25 points higher than elsewhere. A handful at most are shown, strongest first.
+ * least 25 points higher than elsewhere. Many pairs are compared, so some would pass these by luck alone: `chance` is
+ * the share of lucky ones let through among those shown. A handful at most are shown, strongest first.
  */
-export const PATTERN_RULES = { minEntries: 20, minDays: 8, minGroup: 5, minOther: 8, minHits: 4, minGap: 0.25, max: 3 };
+export const PATTERN_RULES = {
+  minEntries: 20,
+  minDays: 8,
+  minGroup: 5,
+  minOther: 8,
+  minHits: 4,
+  minGap: 0.25,
+  max: 3,
+  chance: 0.1,
+};
 
 export interface PatternEntry {
   day: string;
@@ -83,11 +93,27 @@ export function patternReadiness(list: PatternEntry[]): PatternReadiness {
   };
 }
 
+const LF = [0];
+const lf = (n: number): number => {
+  for (let i = LF.length; i <= n; i++) LF[i] = LF[i - 1] + Math.log(i);
+  return LF[n];
+};
+const choose = (n: number, k: number) => (k < 0 || k > n ? -Infinity : lf(n) - lf(k) - lf(n - k));
+/** How likely luck alone gives at least `a` of `n` here when there are `b` of `m` elsewhere (Fisher's exact test, one side). */
+export function chanceOf(a: number, n: number, b: number, m: number): number {
+  let p = 0;
+  for (let x = a; x <= Math.min(a + b, n); x++)
+    p += Math.exp(choose(a + b, x) + choose(n + m - a - b, n - x) - choose(n + m, n));
+  return Math.min(1, p);
+}
+
 export function findPatterns(list: PatternEntry[]): Pattern[] {
   const R = PATTERN_RULES;
   if (!patternReadiness(list).ready) return [];
   const live = list.filter((e) => !e.deletedAt).map((e) => ({ f: feelingsOf(e), s: scenesOf(e) }));
-  const out: Pattern[] = [];
+  const out: Pattern[] = [],
+    odds = new Map<Pattern, number>(),
+    all: number[] = [];
   for (const scene of SCENE_IDS) {
     const inside = live.filter((e) => e.s.includes(scene)),
       outside = live.filter((e) => !e.s.includes(scene));
@@ -96,8 +122,10 @@ export function findPatterns(list: PatternEntry[]): Pattern[] {
     for (const key of keys) {
       const hits = inside.filter((e) => e.f.has(key)).length,
         elsewhere = outside.filter((e) => e.f.has(key)).length;
+      const p = chanceOf(hits, inside.length, elsewhere, outside.length);
+      all.push(p);
       if (hits < R.minHits || hits / inside.length - elsewhere / outside.length < R.minGap) continue;
-      out.push({
+      const found = {
         id: patternId(scene, key),
         scene,
         key,
@@ -105,9 +133,17 @@ export function findPatterns(list: PatternEntry[]): Pattern[] {
         hits,
         others: outside.length,
         elsewhere,
-      });
+      };
+      out.push(found);
+      odds.set(found, p);
     }
   }
+  // Benjamini–Hochberg over every pair that was compared
+  all.sort((a, b) => a - b);
+  const limit = all.filter((p, i) => p <= (R.chance * (i + 1)) / all.length).pop() ?? 0;
   const gap = (p: Pattern) => p.hits / p.group - p.elsewhere / p.others;
-  return out.sort((a, b) => gap(b) - gap(a) || b.hits - a.hits).slice(0, R.max);
+  return out
+    .filter((p) => odds.get(p)! <= limit)
+    .sort((a, b) => gap(b) - gap(a) || b.hits - a.hits)
+    .slice(0, R.max);
 }
