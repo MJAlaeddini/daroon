@@ -1,5 +1,5 @@
 import { authButtonsHTML } from '../features/account';
-import { fa, fmtDay } from '@daroon/shared';
+import { fa, fmtDay, type Pattern } from '@daroon/shared';
 import { $, esc } from '../core/util';
 import { accountName, authCfg, avatarHTML } from '../features/account';
 import { mqReduce, reduced } from '../sculpture/engine';
@@ -10,7 +10,7 @@ import { IC } from './icons';
 import { aboutHTML, mountAbout, researchHTML } from './about';
 import { canInstall } from '../features/install';
 import { dayDetailHTML, entryDetailHTML, monthHTML, weekHTML } from '../views/archive';
-import { countsHTML } from '../views/patterns';
+import { countsHTML, patternHTML, shelfHTML } from '../views/patterns';
 
 /* sheets */
 const GRAB = '<span class="grab" aria-hidden="true"></span>';
@@ -48,6 +48,13 @@ export function openDaySheet(k) {
 /* «همه‌ی شمارش‌ها»: what the patterns page leaves out on a phone */
 export function openCounts() {
   openSheet('counts', countsHTML(), 'همه‌ی شمارش‌ها');
+}
+/* what waits behind the tiles: where a pattern comes from, and on a phone the told weeks */
+export function openPattern(p: Pattern) {
+  openSheet('pattern', patternHTML(p), 'از کجا فهمیدیم؟');
+}
+export function openShelf() {
+  openSheet('shelf', shelfHTML(), 'داستان هفته‌ها');
 }
 export function fillCounts() {
   const L = $('#layer .sheet');

@@ -41,7 +41,8 @@ export interface AppState {
   editing: string | null;
   arch: { mode: 'week' | 'month'; cursor: string; sel: string; jump: boolean; jy: number | null };
   /** `shelf`: how many weeks the shelf shows, once more were asked for */
-  pat: { range: number; mOff: number; shelf?: number };
+  /** `month`: how many months back the tiles look; until one is chosen, the latest month with enough written days */
+  pat: { range: number; mOff: number; shelf?: number; month?: number };
   customOpen: boolean;
   story: any;
   done: any;

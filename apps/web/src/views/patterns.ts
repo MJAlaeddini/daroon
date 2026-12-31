@@ -25,6 +25,7 @@ import { DB, dayList, visible } from '../state/store';
 import { traceImg } from '../sculpture/traces';
 import { IC } from '../ui/icons';
 import { taleOf, toldWeeks, weekStone } from '../features/stories';
+import { tilesPage } from './tiles';
 import { toFeelings } from '../sculpture/engine';
 import { resolveState } from '../stone/resolve';
 
@@ -114,29 +115,26 @@ export function monthsPage() {
     newer: S.pat.mOff > 0,
   };
 }
-/** The weeks that were told: each with its stone and its title. On a phone they are one quiet row that scrolls sideways. */
-export function storiesRow() {
-  const wide = isWide(),
-    max = wide ? S.pat.shelf || 4 : 12,
-    weeks = toldWeeks(max + 1);
-  if (!weeks.length) return '';
+/** The weeks that were told, each with its stone and its title: a card on a wide page, a sheet on a phone. */
+function booksHTML(weeks: string[]): string {
   const when = (w: string) => (w === weekStart(todayKey()) ? 'این هفته' : weekRange(w, false));
-  if (!wide)
-    return `<section class="p-lite"><h2>داستان هفته‌ها</h2><div class="p-weeks">${weeks
-      .slice(0, max)
-      .map(
-        (w) =>
-          `<button class="book" data-act="weekStory" data-w="${w}" aria-label="${esc(taleOf(w).title)}، ${when(w)}">${weekStone(w)}<span>${when(w)}</span></button>`,
-      )
-      .join('')}</div></section>`;
-  const books = weeks
-    .slice(0, max)
+  return `<div class="shelf">${weeks
     .map(
       (w) =>
         `<button class="book" data-act="weekStory" data-w="${w}">${weekStone(w)}<b>${esc(taleOf(w).title)}</b><span>${when(w)}</span></button>`,
     )
-    .join('');
-  return `<section class="p-sec card wide p-stories"><div class="p-sec-h"><h2>قفسه‌ی هفته‌ها</h2>${weeks.length > max && max < 12 ? '<button class="link" data-act="storyShelf">هفته‌های قبل</button>' : ''}</div><div class="shelf">${books}</div></section>`;
+    .join('')}</div>`;
+}
+function storiesCard(): string {
+  const max = S.pat.shelf || 4,
+    weeks = toldWeeks(max + 1);
+  if (!weeks.length) return '';
+  return `<section class="p-sec card wide p-stories"><div class="p-sec-h"><h2>قفسه‌ی هفته‌ها</h2>${weeks.length > max && max < 12 ? '<button class="link" data-act="storyShelf">هفته‌های قبل</button>' : ''}</div>${booksHTML(weeks.slice(0, max))}</section>`;
+}
+/** «داستان هفته‌ها», the sheet behind its tile on a phone. */
+export function shelfHTML(): string {
+  return `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>داستان هفته‌ها</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
+  <div class="sheet-scroll">${booksHTML(toldWeeks(12))}</div>`;
 }
 /* what came up more often in one setting than elsewhere; the person says whether it rings true */
 const VERDICTS: [string, string][] = [
@@ -153,7 +151,7 @@ export function shownPatterns(): Pattern[] {
 }
 /** What a pattern was counted from: how often the feeling came in that setting, and in all the others. */
 function evidence(p: Pattern): string {
-  const pct = (a: number, b: number) => `${Math.max(4, (a / b) * 100).toFixed(1)}%`;
+  const pct = (a: number, b: number) => `${a ? Math.max(4, (a / b) * 100).toFixed(1) : 0}%`;
   return `<div class="ins-ev">
       <div class="ins-row"><span class="ins-l">${SCENES[p.scene]}</span><span class="n num">${fa(p.hits)} از ${fa(p.group)}</span><span class="ins-bar" aria-hidden="true"><i style="--p:${pct(p.hits, p.group)}"></i></span></div>
       <div class="ins-row dim"><span class="ins-l">بقیه‌ی وقتا</span><span class="n num">${fa(p.elsewhere)} از ${fa(p.others)}</span><span class="ins-bar" aria-hidden="true"><i style="--p:${pct(p.elsewhere, p.others)}"></i></span></div>
@@ -178,15 +176,10 @@ export function insightHTML(p: Pattern, { ev = false, ask = true } = {}) {
     }
   </li>`;
 }
-export function insightsCard() {
-  const list = shownPatterns();
-  if (!list.length) return '';
-  // on a phone one at a time: the first one still to be answered
-  if (!isWide()) {
-    const p = list.find((x) => !DB.insights?.[x.id]) ?? list[0];
-    return `<section class="p-ins one"><ul class="ins-list">${insightHTML(p)}</ul></section>`;
-  }
-  return `<section class="p-sec card wide p-ins"><div class="p-sec-h"><h2>چیزی که تکرار شده</h2></div><ul class="ins-list">${list.map((p, i) => insightHTML(p, { ev: !i })).join('')}</ul></section>`;
+/** One pattern with what it was counted from and its question, in the sheet its tile opens. */
+export function patternHTML(p: Pattern): string {
+  return `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>از کجا فهمیدیم؟</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
+  <div class="sheet-scroll"><ul class="ins-list">${insightHTML(p, { ev: true })}</ul><p class="fine p-only">فقط شمردنِ ردپاهاته؛ نه تحلیل، نه تشخیص.</p></div>`;
 }
 /** A feeling's own stone, small, beside its word. */
 const stoneOf = (...keys: string[]) =>
@@ -231,19 +224,6 @@ function pairsHTML(D: Data, max: number): string {
 }
 const FEW = 'در این بازه هنوز ردپای کافی برای شمردن نیست.';
 
-/** On a phone: one pattern, the told weeks, the three words that came most; every number waits behind one link. */
-function phonePatterns(head: string): string {
-  const D = patternData();
-  const most =
-    D.named.length < 3
-      ? ''
-      : `<div class="p-top">${D.top
-          .slice(0, 3)
-          .map(([k]) => `<span>${stoneOf(k)}<b>${esc(labelOf(k))}</b></span>`)
-          .join('')}</div>`;
-  return `${head}<div class="p-grid">${insightsCard()}${storiesRow()}
-    <section class="p-lite"><div class="p-sec-h"><h2>بیشتر از همه</h2><button class="link" data-act="counts">همه‌ی شمارش‌ها</button></div>${most || `<p class="fine">${FEW}</p>`}</section></div>`;
-}
 /** «همه‌ی شمارش‌ها», the sheet behind that link (ui/sheets.ts): the range, the numbers, and what the patterns rest on. */
 export function countsHTML(): string {
   const D = patternData(),
@@ -260,30 +240,25 @@ export function countsHTML(): string {
   </div>`;
 }
 export function vPatterns() {
-  if (!isWide())
-    return phonePatterns(
-      '<div class="p-head"><h1 class="ed r" style="--i:0" tabindex="-1" data-autofocus>الگوها</h1></div>',
-    );
+  const T = tilesPage(),
+    head = `<div class="p-head"><h1 class="ed r" id="tlTitle" style="--i:0" tabindex="-1" data-autofocus>${T.title}</h1>
+    <div class="navbtns r" style="--i:0"><button class="ib" data-act="tm" data-d="1" ${T.older ? '' : 'disabled'} aria-label="ماه قبل">${IC.prev}</button><button class="ib" data-act="tm" data-d="-1" ${T.newer ? '' : 'disabled'} aria-label="ماه بعد">${IC.next}</button></div></div>
+    <div class="tiles" id="tiles">${T.html}</div>`;
+  if (!isWide()) {
+    const told = toldWeeks(12).length;
+    return `${head}<div class="tiles more">${told ? `<button class="tile r half" data-act="shelf"><b>داستان هفته‌ها</b><span class="num">${fa(told)} هفته</span></button>` : ''}
+    <button class="tile r half" data-act="counts"><b>همه‌ی شمارش‌ها</b><span class="num">${fa(visible().length)} ردپا</span></button></div>`;
+  }
   const D = patternData(),
     M = monthsPage();
-  const head = `<div class="p-head"><div class="p-head-txt"><h1 class="ed r" style="--i:0" tabindex="-1" data-autofocus>الگوها</h1>
-    <p class="lede r" style="--i:1">شمردنِ ردپاهات؛ نه تحلیل، نه تشخیص.</p></div>
-    </div>`;
   const months = `<section class="p-sec card wide p-months"><div class="p-sec-h"><h2>ردپای روزها</h2><div class="navbtns"><button class="ib" data-act="pm" data-d="1" ${M.older ? '' : 'disabled'} aria-label="ماه‌های قبل">${IC.prev}</button><button class="ib" data-act="pm" data-d="-1" ${M.newer ? '' : 'disabled'} aria-label="ماه‌های بعد">${IC.next}</button></div></div>
     <div class="mcals" id="mcals" style="--n:${M.n}">${M.html}</div></section>`;
   const range = `<section class="p-sec card wide p-range"><div class="p-sec-h"><h2>شمارش انتخاب‌ها</h2>${rangeSeg()}</div>
     ${statsHTML(D)}</section>`;
-  if (D.named.length < 3)
-    return (
-      head +
-      `<div class="p-grid">${insightsCard()}${storiesRow()}${months}${range}<p class="fine p-empty">${FEW}</p></div>`
-    );
-  return (
-    head +
-    `<div class="p-grid">${insightsCard()}${storiesRow()}${months}
-    ${range}
-    <section class="p-sec card"><h2>کلمه‌هایی که بیشتر برگزیدی</h2>${freqHTML(D, 7)}</section>
-    <section class="p-sec card"><h2>احساس‌هایی که کنار هم اومدن</h2>${pairsHTML(D, 5)}</section>
-  </div>`
-  );
+  const lists =
+    D.named.length < 3
+      ? `<p class="fine p-empty">${FEW}</p>`
+      : `<section class="p-sec card"><h2>کلمه‌هایی که بیشتر برگزیدی</h2>${freqHTML(D, 7)}</section>
+    <section class="p-sec card"><h2>احساس‌هایی که کنار هم اومدن</h2>${pairsHTML(D, 5)}</section>`;
+  return `${head}<div class="p-grid">${storiesCard()}${months}${range}${lists}</div>`;
 }
