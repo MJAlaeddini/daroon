@@ -66,18 +66,15 @@ const entryOf = (state: unknown): number => (state as { depth?: number } | null)
 export function setupBack() {
   // the entry the browser is on; after a reload it may be one from before
   let at = entryOf(history.state),
-    // the app closed something itself and the history is on its way back to match
-    moving = 0;
+    // the app closed something itself, and the history is on its way back to this entry; a slow phone may take seconds
+    to: number | null = null;
   history.scrollRestoration = 'manual';
 
   const match = () => {
-    if (moving) return;
+    if (to !== null) return;
     const d = depth();
     if (d < at) {
-      moving = window.setTimeout(() => {
-        moving = 0;
-        match();
-      }, 1000);
+      to = d;
       history.go(d - at);
       return;
     }
@@ -88,16 +85,11 @@ export function setupBack() {
     }
   };
   addEventListener('popstate', (e) => {
-    const was = at;
+    // steps the app took itself are done already; only those beyond them are the person's
+    let n = (to ?? at) - entryOf(e.state);
     at = entryOf(e.state);
-    if (moving) {
-      clearTimeout(moving);
-      moving = 0;
-    } else if (at < was) {
-      let n = was - at;
-      do stepBack();
-      while (--n > 0 && depth() > at);
-    }
+    to = null;
+    while (n-- > 0 && depth() > at) stepBack();
     match();
   });
 
