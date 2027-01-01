@@ -28,6 +28,7 @@ import { setupPress } from './ui/press';
 import { setupEntrySwipe } from './ui/entry-swipe';
 import { setupInstall } from './features/install';
 import { setupSwipe } from './ui/swipe';
+import { setupBack } from './ui/back';
 import { setupVoice } from './ui/voice';
 
 /* ═════════════════════════ boot ═════════════════════════ */
@@ -56,6 +57,7 @@ startSync();
 setupPwa();
 setupInstall({ auto: !E2E });
 setupSwipe();
+setupBack();
 setupChrome();
 setupHaptics();
 setupKeyboard();

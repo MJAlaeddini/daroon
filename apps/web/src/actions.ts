@@ -22,7 +22,7 @@ import { S, isWide, newDraft, syncEngine } from './state/app';
 import { DB, persist, reindex } from './state/store';
 import { installNow, openInstall } from './features/install';
 import { calledName } from './features/name';
-import { askName } from './views/login';
+import { askName, welcome } from './views/login';
 import { selectDay } from './ui/day-select';
 import { closeDone } from './ui/done';
 import { back, go, hintPath, refreshArchive, refreshExplore, refreshStone, renderView } from './ui/render';
@@ -87,6 +87,22 @@ function showStep(body: HTMLElement, grid: HTMLElement) {
     (body.querySelector('[data-autofocus]') as HTMLElement | null)?.focus({ preventScroll: true }),
   );
   if (!isWide()) window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
+}
+/** The welcome page says something else in the same place; the stone stays. */
+function loginSay(html: string, focus: string) {
+  const box = $('#loginSay');
+  // a second tap while the words are leaving
+  if (!box || box.classList.contains('out')) return;
+  const show = () => {
+    if (!box.isConnected) return;
+    box.innerHTML = html;
+    box.classList.remove('out');
+    box.classList.add('swap');
+    $(focus, box)?.focus({ preventScroll: true });
+  };
+  if (reduced()) return show();
+  box.classList.add('out');
+  setTimeout(show, 170);
 }
 export const ACT = {
   startA() {
@@ -680,20 +696,11 @@ export const ACT = {
   },
   /* «دوست داری چی صدات کنم؟» takes the place of the welcome; someone who has said it before goes straight in */
   loginStart() {
-    const box = $('#loginSay');
-    if (!box || calledName()) return ACT.loginSkip();
-    // a second tap while the welcome is leaving
-    if (box.classList.contains('out')) return;
-    const show = () => {
-      if (!box.isConnected) return;
-      box.innerHTML = askName();
-      box.classList.remove('out');
-      box.classList.add('swap');
-      $('#callMe')?.focus({ preventScroll: true });
-    };
-    if (reduced()) return show();
-    box.classList.add('out');
-    setTimeout(show, 170);
+    if (!$('#loginSay') || calledName()) return ACT.loginSkip();
+    loginSay(askName(), '#callMe');
+  },
+  loginBack() {
+    loginSay(welcome(), 'h1');
   },
   callMe() {
     const name = ($('#callMe')?.value ?? '').trim();

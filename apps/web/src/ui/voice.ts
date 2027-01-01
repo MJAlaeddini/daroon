@@ -199,7 +199,7 @@ function draw(t: number) {
 /* ───────── the note once it was spoken: a word heard two ways can be put right ───────── */
 const said = () => words.map((w) => w.text).join(' ');
 const whole = () => before + joined(before, said()) + said();
-function shutPop() {
+export function shutPop() {
   $('.v-pop')?.remove();
   $$('.n-said .k.on').forEach((e) => e.classList.remove('on'));
 }

@@ -1348,3 +1348,121 @@ test('the welcome asks what to be called: any name will do, it can wait, and it 
   await page.reload();
   await expect(page.locator('.t-said')).toContainText('ماه، امروز');
 });
+
+test("the phone's back undoes one thing at a time, and leaves only from home", async ({ page }) => {
+  await open(page);
+  const view = () => page.evaluate('__daroon.S.view + (__daroon.S.view === "reflect" ? __daroon.S.draft.step : "")');
+  const deep = () => page.evaluate('history.state?.depth ?? 0');
+  /* the system's back; then the browser's own history is as deep as the app again */
+  const back = async (to: unknown, depth: number) => {
+    await page.evaluate(() => history.back());
+    await expect.poll(view).toBe(to);
+    await expect.poll(deep).toBe(depth);
+  };
+  const entries = await page.evaluate('history.length');
+
+  await page.click('[data-act=loginStart]');
+  await page.waitForSelector('#callMe');
+  await expect.poll(deep).toBe(1);
+  await back('login', 0);
+  await expect(page.locator('.login h1')).toHaveText('حالت چه شکلیه؟');
+  await page.waitForTimeout(400);
+  await enter(page);
+  await expect.poll(deep).toBe(0);
+
+  // a check-in goes back question by question, and keeps what was said
+  await tap(page, '[data-act=startB]');
+  await tap(page, '.stone[data-id=thoughts]');
+  await expect(page.locator('.stone[data-id=future]')).toBeVisible();
+  await expect.poll(deep).toBe(2);
+  await back('guide', 1);
+  await expect(page.locator('.stone[data-id=thoughts]')).toBeVisible();
+  await back('today', 0);
+  await tap(page, '[data-act=startA]');
+  await tap(page, '.word[data-key="امید"]');
+  await tap(page, '[data-act=toReflect]');
+  await tap(page, '[data-act=rNext]');
+  await expect(page.locator('.r-grid')).toHaveAttribute('data-step', 'where');
+  await expect.poll(deep).toBe(3);
+  await back('reflect0', 2);
+  await back('explore', 1);
+  expect(await page.evaluate('__daroon.S.draft.items.length')).toBe(1);
+
+  // the saved screen closes onto home
+  await tap(page, '[data-act=toReflect]');
+  await tap(page, '[data-act=save]');
+  await expect(page.locator('.done-t')).toBeVisible();
+  await expect.poll(deep).toBe(1);
+  await back('today', 0);
+  await expect(page.locator('.done')).toHaveCount(0);
+
+  // a page within a sheet, the sheet, the tab
+  await page.click('.bottomnav [data-go=patterns]');
+  await settle(page, 700);
+  await page.click('#avatarBtn');
+  await page.click('[data-act=aboutPage]');
+  await expect.poll(deep).toBe(3);
+  await back('patterns', 2);
+  await expect(page.locator('[data-act=aboutPage]')).toBeVisible();
+  await back('patterns', 1);
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  // closed by its own button, the history follows
+  await page.click('#avatarBtn');
+  await expect.poll(deep).toBe(2);
+  await page.click('.sheet [data-act=closeSheet]');
+  await expect.poll(deep).toBe(1);
+  // a tab is one step from home, whichever way it was reached
+  await page.click('.bottomnav [data-go=archive]');
+  await expect.poll(view).toBe('archive');
+  await expect.poll(deep).toBe(1);
+  await back('today', 0);
+
+  // the story
+  await tap(page, '.wk-story, [data-act=openStory]');
+  await expect(page.locator('.story')).toBeVisible();
+  await back('today', 0);
+  await expect(page.locator('.story')).toHaveCount(0);
+  // nothing of ours is left between home and where the person came from
+  expect(await page.evaluate('history.state')).toBeNull();
+  expect((await page.evaluate('history.length')) as number).toBeLessThanOrEqual((entries as number) + 3);
+});
+
+test('the light behind the stone comes and changes slowly, without a jump', async ({ page }) => {
+  await open(page);
+  await enter(page);
+  await settle(page, 1300);
+  await tap(page, '[data-act=startA]');
+  await settle(page, 1500);
+  /* the lights and how bright each is, twenty times a second */
+  const seen = await page.evaluate(async () => {
+    const word = (k: string) => document.querySelector<HTMLElement>(`.view:not(.leaving) .word[data-key="${k}"]`)!;
+    const out: [number, Record<string, number>][] = [],
+      t0 = performance.now();
+    for (const [t, k] of [
+      [0, 'آرامش'],
+      [900, 'خشم'],
+      [1700, 'خشم'],
+    ] as const)
+      setTimeout(() => word(k).click(), t);
+    const ids = new Map<Element, string>();
+    while (performance.now() - t0 < 5200) {
+      const now: Record<string, number> = {};
+      document.querySelectorAll('.aura-in').forEach((el) => {
+        if (!ids.has(el)) ids.set(el, `${ids.size} ${(el as HTMLElement).style.getPropertyValue('--au')}`);
+        now[ids.get(el)!] = +getComputedStyle(el).opacity;
+      });
+      out.push([performance.now(), now]);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return out;
+  });
+  expect(Object.keys(seen[0][1])).toHaveLength(0);
+  expect(new Set(seen.flatMap(([, n]) => Object.keys(n))).size).toBe(3);
+  for (let i = 1; i < seen.length; i++) {
+    const [t0, a] = seen[i - 1],
+      [t1, b] = seen[i];
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)]))
+      expect(Math.abs((b[k] ?? 0) - (a[k] ?? 0)), `${k} at ${i}`).toBeLessThan(0.03 + (t1 - t0) / 700);
+  }
+  expect(Object.values(seen.at(-1)![1])).toEqual([1]);
+});

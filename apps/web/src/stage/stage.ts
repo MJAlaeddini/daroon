@@ -26,14 +26,14 @@ export const grow = (r) => ({
 /* the stone's art is a square whose body fills about 62% of it; ZOOM sizes it so the body fills the anchor the way the
    anchor's data-scale asks */
 const ZOOM = 1 / 0.62;
-/* a very faint light of the feelings' own colours behind the stone (none for the resting stone): two layers take turns, so
-   one colour fades into the next */
-const auras = [0, 1].map(() => {
-  const el = document.createElement('i');
-  el.className = 'aura-in';
-  stageEl.prepend(el);
-  return el;
-});
+/* a very faint light of the feelings' own colours behind the stone (none for the resting stone). It is background: it
+   follows the stone slowly, without a moment where it can be seen to start. Every colour is a layer of its own that comes
+   in while the ones before it leave from as bright as they are, so a word chosen meanwhile never makes it jump;
+   the curve is the same backwards, so the light as a whole neither dips nor flares. */
+const LIGHT = { duration: 1900, easing: 'cubic-bezier(.45, 0, .55, 1)', fill: 'both' } as const;
+const light = (el: HTMLElement, from: number, to: number) =>
+  el.animate([{ opacity: from }, { opacity: to }], reduced() ? { ...LIGHT, duration: 150 } : LIGHT);
+let aura: HTMLElement | null = null;
 let auraOf = '';
 export function setAura(colours: string[]) {
   // halfway between the first and the last: the mean of three is mud
@@ -42,11 +42,19 @@ export function setAura(colours: string[]) {
     c = colours.length ? labToHex(a.map((x, k) => (x + b[k]) / 2)) : '';
   if (c === auraOf) return;
   auraOf = c;
-  auras.reverse();
-  auras[1].classList.remove('on');
+  const old = aura;
+  if (old) {
+    const now = +getComputedStyle(old).opacity;
+    old.getAnimations().forEach((a) => a.cancel());
+    light(old, now, 0).onfinish = () => old.remove();
+  }
+  aura = null;
   if (!c) return;
-  auras[0].style.setProperty('--au', c);
-  auras[0].classList.add('on');
+  aura = document.createElement('i');
+  aura.className = 'aura-in';
+  aura.style.setProperty('--au', c);
+  stageEl.prepend(aura);
+  light(aura, 0, 1);
 }
 /* the safe zone: a stone is centred by its own shape in its anchor's box and never reaches past this part of it, however
    wide, tall or lopsided it is, so the air the layout leaves around the box stays free. The outline moves smoothly while
