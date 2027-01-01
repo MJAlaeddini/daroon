@@ -118,7 +118,7 @@ vec4 part(int j, vec2 p) {
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y)) / uZoom;
   vec2 p0 = p;
-  p = give(p);
+  if (uPress != vec2(0.0) || uPull.zw != vec2(0.0)) p = give(p);
   float v = waveAt(p);
   float crest = uWave.w < 0.5 ? 0.0 : 4.0 * v * (1.0 - v);
   vec2 away = p - uWave.xy;

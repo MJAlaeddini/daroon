@@ -1220,9 +1220,15 @@ test('a check-in can be made from the keyboard: Enter goes on, Esc goes back, a 
   expect(await at()).toEqual(['reflect', 1]);
   await key('Escape');
   expect(await at()).toEqual(['reflect', 0]);
-  // two presses in a row are one step
-  await page.keyboard.press('Enter');
-  await key('Enter');
+  // two presses in a row are one step, also when a busy device gets round to the second one late
+  await page.evaluate(async () => {
+    const press = () => new KeyboardEvent('keydown', { key: 'Enter', bubbles: true });
+    const [first, second] = [press(), press()];
+    document.dispatchEvent(first);
+    await new Promise((r) => setTimeout(r, 600));
+    document.dispatchEvent(second);
+  });
+  await settle(page, 1500);
   expect(await at()).toEqual(['reflect', 1]);
   // a button reached with Tab keeps its own Enter
   const chip = page.locator('.r-chips .chip').first();

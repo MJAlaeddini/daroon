@@ -5,7 +5,8 @@ import { armDiscard } from '../views/reflect';
 /* A check-in from the keyboard: Enter goes on, Esc goes back one step, and a number chooses that answer. Fields keep
    their own keys (Ctrl or ⌘ with Enter goes on from the note), and so does a button reached with Tab. */
 const ANSWERS = '.stones .stone, .sugs .sug, .r-answers [role=radio], .r-chips .chip';
-/** Two steps never go by on one press: the next key counts once the step has changed. */
+/** Two steps never go by on one press: the next key counts once the step has changed. What matters is when a key was
+    pressed, not when a busy device gets round to it. */
 const REST = 400;
 let last = 0,
   tabbed = false;
@@ -13,8 +14,8 @@ document.addEventListener('pointerdown', () => (tabbed = false), true);
 
 const press = (el: HTMLElement | null | undefined): boolean => {
   if (!el || (el as HTMLButtonElement).disabled) return false;
-  last = performance.now();
   el.click();
+  last = performance.now();
   return true;
 };
 /** The digit a key stands for, on a Latin, Persian or Arabic keyboard; 0 for any other key. */
@@ -54,6 +55,6 @@ export function flowKey(e: KeyboardEvent): boolean {
     act = () => press(root?.querySelector<HTMLElement>('.duo.own > .quiet') ?? ($('.tb-flow .fh-btn') as HTMLElement));
   } else if (n && !field && root) act = () => press(($$(ANSWERS, root) as HTMLElement[])[n - 1]);
   if (!act) return false;
-  if (e.repeat || performance.now() - last < REST) return true;
+  if (e.repeat || e.timeStamp - last < REST) return true;
   return act();
 }
