@@ -497,6 +497,62 @@ test.describe('swiping', () => {
     expect(await page.$eval('#views .view:not(.leaving)', (v) => (v as HTMLElement).style.transform)).toBe('');
   });
 
+  test('the stone on the home page gives under the finger, and a mix pulled far enough comes apart', async ({
+    page,
+  }) => {
+    const errors = await open(page);
+    await page.click('[data-act=loginSkip]');
+    await settle(page, 1500);
+    await page.evaluate("__daroon.engine.setSpec({ items: [{ key: 'آرامش' }, { key: 'نگرانی' }] })");
+    await settle(page, 1800);
+    const cdp = await page.context().newCDPSession(page);
+    const box = (await page.locator('.t-hold').boundingBox())!,
+      x = box.x + box.width / 2,
+      y = box.y + box.height / 2;
+    const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', dx = 0, dy = 0) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x: x + dx, y: y + dy }],
+      });
+    const touch = () => page.evaluate('__daroon.engine.motion.give.frame() ?? null') as Promise<any>;
+    const back = () =>
+      expect.poll(() => page.evaluate('__daroon.engine.motion.give.moving'), { timeout: 15_000 }).toBe(false);
+
+    await finger('touchStart');
+    await expect.poll(async () => (await touch())?.press ?? 0).toBeGreaterThan(0.5);
+    for (let i = 1; i <= 8; i++) await finger('touchMove', 20 * i, 2 * i);
+    await expect.poll(async () => (await touch())?.sep ?? 0).toBeGreaterThan(0.9);
+    // it is the stone that follows, not the page: the tab stays
+    await finger('touchEnd');
+    await back();
+    expect(await page.evaluate('__daroon.S.view')).toBe('today');
+    expect(await touch()).toBeNull();
+
+    // with calm motion it only dims under the finger
+    await page.evaluate("__daroon.DB.settings.motion = 'calm'; document.documentElement.dataset.motion = 'reduced'");
+    await finger('touchStart');
+    await expect(page.locator('#stage')).toHaveClass(/held/);
+    for (let i = 1; i <= 8; i++) await finger('touchMove', 20 * i, 2 * i);
+    expect(await touch()).toBeNull();
+    await finger('touchEnd');
+    await expect(page.locator('#stage')).not.toHaveClass(/held/);
+
+    // a page longer than the screen still scrolls from the stone
+    await page.evaluate("__daroon.DB.settings.motion = 'full'; document.documentElement.dataset.motion = 'full'");
+    await page.addStyleTag({ content: '.t-copy { padding-bottom: 600px }' });
+    await expect(page.locator('html')).toHaveClass(/scrolls/);
+    await settle(page, 300);
+    await finger('touchStart');
+    for (let i = 1; i <= 10; i++) {
+      await finger('touchMove', 0, -16 * i);
+      await page.waitForTimeout(20);
+    }
+    await finger('touchEnd');
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(40);
+    await back();
+    expect(errors).toEqual([]);
+  });
+
   test('on the calendar a sideways swipe changes the month instead of the tab', async ({ page }) => {
     await open(page);
     await page.click('[data-act=loginSkip]');

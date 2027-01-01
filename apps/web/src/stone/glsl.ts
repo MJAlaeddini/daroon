@@ -39,6 +39,12 @@ uniform float uWobble;
 uniform int uDark;
 uniform vec2 uW[6];   // while a wave travels: weight before, weight after
 uniform vec4 uWave;   // the wave: where it enters (xy), how far it is (0..1), and 0 none / 1 going in / 2 drawn out
+uniform vec4 uPull;   // where it is held (xy) and how far that place has been drawn (xy)
+uniform vec2 uPress;  // how far it is pressed in (negative while it swells back), and the dent under the finger
+uniform float uSep;   // 0 one body, 1 come apart into its feelings
+uniform int uParts;
+uniform vec4 uP[3];   // a part's place xy, its size, how much of a tail still ties it to the middle
+uniform vec4 uQ[3];   // shiver, shiver phase, turn, glow
 out vec4 outColor;
 
 const float TAU = 6.28318530718;
@@ -73,8 +79,46 @@ float outlineMix(float th) {
   return pow(max(s, 1e-6), 1.0 / 3.0);
 }
 
+/* where a point of a drawn-out body came from: the far side stays, the near side follows, the waist grows thin */
+vec2 drawn(vec2 p, vec2 d, float thin) {
+  float L = length(d);
+  if (L < 1e-4) return p;
+  vec2 u = d / L;
+  float a = dot(p, u);
+  float t = smoothstep(-0.62, 0.7 + L, a);
+  vec2 side = (p - a * u) * (1.0 + L * (0.22 + thin * 4.0 * t * (1.0 - t)));
+  return u * (a - L * t) + side;
+}
+/* the give of the whole body under a finger */
+vec2 give(vec2 p) {
+  vec2 g = uPull.xy, d = uPull.zw;
+  vec2 to = p - (g + d);
+  p -= 0.38 * d * exp(-dot(to, to) / 0.36);
+  p = drawn(p, 0.62 * d, 0.55);
+  vec2 r = p - g;
+  float near = exp(-dot(r, r) / 0.2);
+  float n = length(g);
+  p += uPress.y * near * (0.2 * smoothstep(0.1, 0.5, n) * g / max(n, 1e-3) + 0.5 * r * (1.0 - smoothstep(0.1, 0.5, n)));
+  return p * (1.0 + 0.17 * uPress.x);
+}
+/* one feeling on its own, once the body has come apart */
+vec4 part(int j, vec2 p) {
+  int i = uN + j;
+  vec4 a = uP[j], m = uQ[j];
+  vec2 q = (p - a.xy) / a.z;
+  q = drawn(q, -a.xy * a.w, 1.1);
+  float cs = cos(m.z), sn = sin(m.z);
+  q = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
+  q += m.x * vec2(sin(m.y + q.y * 9.0), cos(1.3 * m.y + q.x * 9.0));
+  vec2 src = uB[i].xy + q;
+  if (max(abs(src.x), abs(src.y)) > 1.0) return vec4(0.0);
+  return art(i, vec2(src.x * 0.5 + 0.5, 0.5 - src.y * 0.5)) * (1.0 + m.w * pow(1.0 - min(length(q), 1.0), 1.5));
+}
+
 void main() {
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / (0.5 * min(uRes.x, uRes.y)) / uZoom;
+  vec2 p0 = p;
+  p = give(p);
   float v = waveAt(p);
   float crest = uWave.w < 0.5 ? 0.0 : 4.0 * v * (1.0 - v);
   vec2 away = p - uWave.xy;
@@ -123,6 +167,14 @@ void main() {
     msum += g;
   }
   sum /= max(msum, 1e-6);
+  if (uSep > 0.0) {
+    vec4 o = vec4(0.0);
+    for (int j = 0; j < uParts; j++) {
+      vec4 c = min(part(j, p0), vec4(1.0));
+      o = uDark == 1 ? 1.0 - (1.0 - o) * (1.0 - c) : c + o * (1.0 - c.a);
+    }
+    sum = mix(sum, o, uSep);
+  }
   float lift = glow * pow(1.0 - min(rho, 1.0), 1.5) + 0.26 * crest * (1.0 - smoothstep(0.7, 1.05, rho));
 
   /* 6. ground */

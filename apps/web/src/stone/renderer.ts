@@ -1,7 +1,7 @@
 /* WebGL2 renderer for the emotion stone: one full-screen pass over up to six stones' art (see glsl.ts).
  * Premultiplied output, so it sits on a dark ground as light and on a light ground as tinted glass. */
 import { ART, artImage, MIX_IDS, OUTLINE_BINS, type ArtId, type Theme } from './art';
-import type { Frame } from './compose';
+import { MAX_SLOTS, type Frame } from './compose';
 import { JOIN_FS, STONE_FS, STONE_VS } from './glsl';
 import { EMOTION_IDS } from './presets';
 
@@ -49,6 +49,12 @@ export class GLStoneRenderer implements StoneRenderer {
     gl.useProgram(this.prog);
     for (const n of [
       'uRes',
+      'uPull',
+      'uPress',
+      'uSep',
+      'uParts',
+      'uP',
+      'uQ',
       'uZoom',
       'uOutline',
       'uRows',
@@ -165,7 +171,11 @@ export class GLStoneRenderer implements StoneRenderer {
     const gl = this.gl,
       u = this.u;
     if (this.lost) return false;
-    const texs = fr.slots.map((s) => this.texture(s.art, opts.theme));
+    const t = fr.touch,
+      fits = t && t.sep > 0 && fr.slots.length + t.parts.length <= MAX_SLOTS,
+      /* a part whose painting is not here yet keeps the stone whole, rather than stopping it */
+      parts = fits && t.parts.every((s) => this.texture(s.art, opts.theme)) ? t.parts : [];
+    const texs = [...fr.slots, ...parts].map((s) => this.texture(s.art, opts.theme));
     /* something is still loading: leave what is on the canvas */
     if (texs.some((t) => !t)) return false;
     const W = this.canvas.width,
@@ -174,9 +184,9 @@ export class GLStoneRenderer implements StoneRenderer {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(this.prog);
-    texs.forEach((t, i) => {
+    texs.forEach((tx, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.bindTexture(gl.TEXTURE_2D, tx);
     });
     gl.activeTexture(gl.TEXTURE6);
     gl.bindTexture(gl.TEXTURE_2D, this.outlineTex);
@@ -193,6 +203,21 @@ export class GLStoneRenderer implements StoneRenderer {
       M1.set([m.rise, m.sway, m.swayPh, m.ripple], i * 4);
       M2.set([m.ripplePh, m.tremor, m.tremorPh, m.glow], i * 4);
     });
+    const P = new Float32Array(12),
+      Q = new Float32Array(12);
+    parts.forEach((s, j) => {
+      const i = fr.slots.length + j;
+      A.set([0, 0.5, 0, s.row], i * 4);
+      B.set([s.center[0], s.center[1], 0, 0], i * 4);
+      P.set([s.x, s.y, s.size, s.tail], j * 4);
+      Q.set([s.shiver, s.phase, s.turn, s.glow], j * 4);
+    });
+    gl.uniform4f(u.uPull, t?.gx ?? 0, t?.gy ?? 0, t?.dx ?? 0, t?.dy ?? 0);
+    gl.uniform2f(u.uPress, t?.press ?? 0, t?.dent ?? 0);
+    gl.uniform1f(u.uSep, parts.length ? t!.sep : 0);
+    gl.uniform1i(u.uParts, parts.length);
+    gl.uniform4fv(u.uP, P);
+    gl.uniform4fv(u.uQ, Q);
     gl.uniform2f(u.uRes, W, H);
     gl.uniform1f(u.uZoom, opts.zoom ?? 1);
     gl.uniform1f(u.uRows, ROWS.length);
@@ -280,7 +305,7 @@ export class Canvas2DStoneRenderer implements StoneRenderer {
     const im = top && artImage(top.art, opts.theme);
     if (!im) return false;
     x.clearRect(0, 0, W, H);
-    const s = Math.min(W, H) * (opts.zoom ?? 1);
+    const s = (Math.min(W, H) * (opts.zoom ?? 1)) / (1 + 0.17 * (fr.touch?.press ?? 0));
     x.drawImage(
       cutOut(top.art, im, opts.theme),
       (W - s) / 2 - (top.center[0] * s) / 2,

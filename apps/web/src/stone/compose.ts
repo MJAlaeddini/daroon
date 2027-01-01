@@ -3,6 +3,7 @@
  * the middle of a change is still seamless; the clock never restarts, so each stone keeps moving as it was. */
 import { ART, MIX_IDS, outlineAt, type ArtId, type ArtState, type MixId } from './art';
 import { movesAt, STILL, type Moves } from './choreo';
+import { Give, type TouchFrame } from './give';
 import { EMOTION_IDS, RENDERER } from './presets';
 import { resolveState, type Feeling, type ResolvedState } from './resolve';
 
@@ -41,6 +42,8 @@ export interface Frame {
   wobble: number;
   /** a change travelling through the body from its entry; `p` is how far it has come (0..1) */
   wave?: Entry & { p: number };
+  /** a hand is on it, or has just let go */
+  touch?: TouchFrame;
 }
 /** seconds a wave takes to cross the stone */
 const WAVE_S = 0.95;
@@ -68,6 +71,8 @@ export class StoneMotion {
   artOf: (id: MixId) => ArtState = () => 'ready';
   /** for stills: a painting on its way is waited for instead */
   patient = false;
+  /** how it answers a finger that presses or pulls it */
+  readonly give = new Give();
   private feelings: Feeling[];
   private painting = false;
   private cur: Track[];
@@ -151,6 +156,7 @@ export class StoneMotion {
     this.t0 = -10;
     this.entry = null;
     this.touchAt = -10;
+    this.give.rest();
   }
 
   /** its painting is on the way: the stone will still change */
@@ -166,6 +172,12 @@ export class StoneMotion {
     if (this.state.painted && this.artOf(this.state.painted) === (this.painting ? 'failed' : 'ready'))
       this.set(this.feelings);
     this.clock += Math.min(dt, 0.1) * this.speed;
+    if (this.reduced) this.give.rest();
+    else
+      this.give.update(
+        Math.min(dt, 0.1),
+        this.state.parts.map((p) => p.id),
+      );
     const p = smoothstep((this.clock - this.t0) / this.dur);
     this.cur.forEach((c, i) => {
       const a = this.from[i],
@@ -192,7 +204,8 @@ export class StoneMotion {
       .slice(0, MAX_SLOTS)
       .sort((a, b) => a.i - b.i);
     const sum = live.reduce((s, x) => s + x.c.w, 0) || 1;
-    const still = this.reduced || this.clock === 0;
+    const still = this.reduced || this.clock === 0,
+      touch = still ? undefined : this.give.frame();
     const age = this.clock - this.touchAt;
     const env =
       this.touching && !still
@@ -201,6 +214,16 @@ export class StoneMotion {
     const movesOf = (id: StoneId): Moves => {
       if (still) return STILL;
       const m = movesAt(id, this.clock);
+      if (touch) {
+        const g = this.give.moves();
+        m.glow += g.glow;
+        m.swirl += g.swirl;
+        m.rise += g.rise;
+        if (g.tremor) {
+          m.tremor = Math.max(m.tremor, g.tremor);
+          m.tremorPh = g.phase;
+        }
+      }
       if (env) {
         m.scale += 0.022 * env;
         m.glow += 0.16 * env;
@@ -212,6 +235,7 @@ export class StoneMotion {
       return m;
     };
     return {
+      touch,
       wobble: this.wob.cur,
       wave: wave ? { ...wave, p: Math.max(0, Math.min(1, (this.clock - this.t0) / this.dur)) } : undefined,
       slots: live.map(({ c, i }) => {
