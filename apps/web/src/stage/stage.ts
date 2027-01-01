@@ -90,6 +90,7 @@ export function drawStage() {
   // parts of the canvas's own size
   Stage.ox = (-f.x * f.zoom) / 2;
   Stage.oy = (f.y * f.zoom) / 2;
+  Stage.zoom = f.zoom;
   canvas.style.translate = `${(Stage.ox * 100).toFixed(2)}% ${(Stage.oy * 100).toFixed(2)}%`;
   if (drawn) Stage.dirty = false;
 }
@@ -97,6 +98,12 @@ export function drawStage() {
 export function drawnRect() {
   const r = Stage.rect;
   return r ? { ...r, x: r.x + Stage.ox * r.w, y: r.y + Stage.oy * r.h } : null;
+}
+/** The stone's own space on the screen: where its middle is, and how many px its unit takes (stone/give.ts). */
+export function stoneSpace(): { x: number; y: number; unit: number } | null {
+  const r = drawnRect();
+  if (!r || !Stage.zoom) return null;
+  return { x: r.x + r.w / 2, y: r.y + r.h / 2, unit: (Math.min(r.w, r.h) / 2) * Stage.zoom };
 }
 export const Stage: any = {
   anchor: null,
@@ -114,6 +121,7 @@ export const Stage: any = {
   k: 0.56,
   ox: 0,
   oy: 0,
+  zoom: 0,
   /* the canvas was resized and is blank until the next draw */
   dirty: false,
 };

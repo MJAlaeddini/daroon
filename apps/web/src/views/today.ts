@@ -34,7 +34,7 @@ export function vToday() {
       }
     </section>
     <div class="t-stage r" style="--i:1">
-      <div class="anchor-home" data-anchor data-scale=".6"></div>
+      <div class="anchor-home" data-anchor data-scale=".6"><i class="t-hold" data-noswipe aria-hidden="true"></i></div>
     </div>
     <div class="t-copy">
       <p class="eyebrow t-felt r" style="--i:2">${now ? `امروز تا این‌جا: ${felt || 'حالی بی‌نام'}` : date}</p>

@@ -826,6 +826,29 @@ body[data-flow='1'] #views {
   );
   aspect-ratio: 1;
 }
+/* what takes the finger over the stone (ui/hold.ts) */
+.t-hold {
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.t-hold:active {
+  cursor: grabbing;
+}
+.scrolls .t-hold {
+  touch-action: pan-y;
+}
+[data-motion='reduced'] #stage canvas {
+  transition: opacity 0.15s ease;
+}
+[data-motion='reduced'] #stage.held canvas {
+  opacity: 0.75;
+}
 .t-acts {
   display: grid;
   justify-items: center;

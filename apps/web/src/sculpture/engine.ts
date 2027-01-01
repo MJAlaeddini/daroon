@@ -85,9 +85,9 @@ export class Engine {
   frame(): Frame {
     return this.motion.frame();
   }
-  /** something is changing (a morph or a touch), so the stage draws every frame */
+  /** something is changing (a morph, a touch or a hand on the stone), so the stage draws every frame */
   busy(): boolean {
-    return this.motion.morphing || this.motion.touching;
+    return this.motion.morphing || this.motion.touching || this.motion.give.moving;
   }
   /** the colour of the strongest feeling, for the tab bar and the spectrum tint */
   dominantHex(): string | null {
