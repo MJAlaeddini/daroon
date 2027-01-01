@@ -353,7 +353,7 @@ async function start() {
         if (now !== heard) return;
         take(true);
         if (!failed) return;
-        toast('یه مشکلی پیش اومد و شنیدن قطع شد. دوباره بزن.');
+        toast('یه لحظه قطع شد. دوباره بزن.');
         // the browser may have dropped the model: then the next tap offers it again
         void haveFiles().then((y) => (ready = y));
       },
@@ -363,7 +363,7 @@ async function start() {
     const name = (e as DOMException)?.name;
     toast(
       name === 'NotAllowedError'
-        ? 'اجازه‌ی میکروفون داده نشده. از تنظیمات مرورگر بازش کن و دوباره بزن.'
+        ? 'اجازه‌ی میکروفون رو ندارم. از تنظیمات مرورگر بازش کن و دوباره بزن.'
         : name === 'NotFoundError'
           ? 'این دستگاه میکروفون نداره.'
           : 'میکروفون باز نشد. دوباره بزن.',

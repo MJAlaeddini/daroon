@@ -169,7 +169,7 @@ export function insightHTML(p: Pattern, { ev = false, ask = true } = {}) {
     ${
       !ask
         ? ''
-        : `<div class="ins-ask" role="group" aria-label="با تجربه‌ات جوره؟"><span>با تجربه‌ات جوره؟</span><span class="seg">${VERDICTS.map(
+        : `<div class="ins-ask" role="group" aria-label="خودتم همینو می‌گی؟"><span>خودتم همینو می‌گی؟</span><span class="seg">${VERDICTS.map(
             ([k, l]) =>
               `<button data-act="verdict" data-id="${esc(p.id)}" data-v="${k}" aria-pressed="${v === k}">${l}</button>`,
           ).join('')}</span></div>`
@@ -178,8 +178,8 @@ export function insightHTML(p: Pattern, { ev = false, ask = true } = {}) {
 }
 /** One pattern with what it was counted from and its question, in the sheet its tile opens. */
 export function patternHTML(p: Pattern): string {
-  return `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>از کجا فهمیدیم؟</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
-  <div class="sheet-scroll"><ul class="ins-list">${insightHTML(p, { ev: true })}</ul><p class="fine p-only">فقط شمردنِ ردپاهاته؛ نه تحلیل، نه تشخیص.</p></div>`;
+  return `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>از کجا می‌دونم؟</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
+  <div class="sheet-scroll"><ul class="ins-list">${insightHTML(p, { ev: true })}</ul><p class="fine p-only">فقط نوشته‌های خودت رو شمردم؛ نه تحلیله، نه تشخیص.</p></div>`;
 }
 /** A feeling's own stone, small, beside its word. */
 const stoneOf = (...keys: string[]) =>
@@ -190,7 +190,7 @@ function pairArt(a: string, b: string): string {
   return f.length < 2 || resolveState(f).painted ? stoneOf(a, b) : stoneOf(a) + stoneOf(b);
 }
 const rangeSeg = () =>
-  `<div class="seg" role="group" aria-label="بازه">${[
+  `<div class="seg" role="group" aria-label="چند روز">${[
     [30, '۳۰ روز'],
     [90, '۹۰ روز'],
     [0, 'همه'],
@@ -200,7 +200,7 @@ const rangeSeg = () =>
 type Data = ReturnType<typeof patternData>;
 function statsHTML(D: Data): string {
   const stat = (n: number, l: string) => `<div class="p-stat"><b class="num">${fa(n)}</b><span>${l}</span></div>`;
-  return `<div class="p-stats">${stat(D.list.length, 'ردپا')}${stat(new Set(D.list.map((e) => e.day)).size, 'روز')}${stat(D.top.length, 'کلمه‌ی متفاوت')}</div>`;
+  return `<div class="p-stats">${stat(D.list.length, 'بار سر زدی')}${stat(new Set(D.list.map((e) => e.day)).size, 'روز')}${stat(D.top.length, 'جور حال')}</div>`;
 }
 /** The words chosen most, each with its stone and a line as long as its share of the first. */
 function freqHTML(D: Data, max: number): string {
@@ -220,23 +220,23 @@ function pairsHTML(D: Data, max: number): string {
       return `<li><span class="pg">${pairArt(a, b)}</span><span class="pr-w">${esc(labelOf(a))} و ${esc(labelOf(b))}</span><span class="n num">${fa(n)} بار</span></li>`;
     })
     .join('');
-  return li ? `<ul class="pairs">${li}</ul>` : '<p class="fine">هنوز ردپایی با چند کلمه در این بازه نیست.</p>';
+  return li ? `<ul class="pairs">${li}</ul>` : '<p class="fine">توی این روزا هر بار یه حس گفتی.</p>';
 }
-const FEW = 'در این بازه هنوز ردپای کافی برای شمردن نیست.';
+const FEW = 'هنوز کمه؛ چند بار دیگه که بنویسی، این‌جا پر می‌شه.';
 
-/** «همه‌ی شمارش‌ها», the sheet behind that link (ui/sheets.ts): the range, the numbers, and what the patterns rest on. */
+/** «چند بار چی گفتی», the sheet behind that link (ui/sheets.ts): the range, the numbers, and what the patterns rest on. */
 export function countsHTML(): string {
   const D = patternData(),
     pats = shownPatterns();
-  return `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>همه‌ی شمارش‌ها</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
+  return `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>چند بار چی گفتی</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
   <div class="sheet-scroll counts">${rangeSeg()}${statsHTML(D)}
     ${
       D.named.length < 3
         ? `<p class="fine">${FEW}</p>`
-        : `<section class="p-sec"><h3>کلمه‌هایی که بیشتر برگزیدی</h3>${freqHTML(D, 5)}</section>
-    <section class="p-sec"><h3>احساس‌هایی که کنار هم اومدن</h3>${pairsHTML(D, 3)}</section>`
+        : `<section class="p-sec"><h3>چی بیشتر گفتی</h3>${freqHTML(D, 5)}</section>
+    <section class="p-sec"><h3>چی با چی اومده</h3>${pairsHTML(D, 3)}</section>`
     }
-    ${pats.length ? `<section class="p-sec"><h3>الگوها از کجا اومدن</h3><p class="fine">از همه‌ی ردپاهات؛ نه تحلیل، نه تشخیص.</p><ul class="ins-list">${pats.map((p) => insightHTML(p, { ev: true, ask: false })).join('')}</ul></section>` : ''}
+    ${pats.length ? `<section class="p-sec"><h3>اینا از کجا اومدن؟</h3><p class="fine">فقط نوشته‌های خودت رو شمردم؛ نه تحلیله، نه تشخیص.</p><ul class="ins-list">${pats.map((p) => insightHTML(p, { ev: true, ask: false })).join('')}</ul></section>` : ''}
   </div>`;
 }
 export function vPatterns() {
@@ -247,18 +247,18 @@ export function vPatterns() {
   if (!isWide()) {
     const told = toldWeeks(12).length;
     return `${head}<div class="tiles more">${told ? `<button class="tile r half" data-act="shelf"><b>داستان هفته‌ها</b><span class="num">${fa(told)} هفته</span></button>` : ''}
-    <button class="tile r half" data-act="counts"><b>همه‌ی شمارش‌ها</b><span class="num">${fa(visible().length)} ردپا</span></button></div>`;
+    <button class="tile r half" data-act="counts"><b>چند بار چی گفتی</b><span class="num">${fa(visible().length)} بار سر زدی</span></button></div>`;
   }
   const D = patternData(),
     M = monthsPage();
-  const months = `<section class="p-sec card wide p-months"><div class="p-sec-h"><h2>ردپای روزها</h2><div class="navbtns"><button class="ib" data-act="pm" data-d="1" ${M.older ? '' : 'disabled'} aria-label="ماه‌های قبل">${IC.prev}</button><button class="ib" data-act="pm" data-d="-1" ${M.newer ? '' : 'disabled'} aria-label="ماه‌های بعد">${IC.next}</button></div></div>
+  const months = `<section class="p-sec card wide p-months"><div class="p-sec-h"><h2>روز به روز</h2><div class="navbtns"><button class="ib" data-act="pm" data-d="1" ${M.older ? '' : 'disabled'} aria-label="ماه‌های قبل">${IC.prev}</button><button class="ib" data-act="pm" data-d="-1" ${M.newer ? '' : 'disabled'} aria-label="ماه‌های بعد">${IC.next}</button></div></div>
     <div class="mcals" id="mcals" style="--n:${M.n}">${M.html}</div></section>`;
-  const range = `<section class="p-sec card wide p-range"><div class="p-sec-h"><h2>شمارش انتخاب‌ها</h2>${rangeSeg()}</div>
+  const range = `<section class="p-sec card wide p-range"><div class="p-sec-h"><h2>چند بار چی گفتی</h2>${rangeSeg()}</div>
     ${statsHTML(D)}</section>`;
   const lists =
     D.named.length < 3
       ? `<p class="fine p-empty">${FEW}</p>`
-      : `<section class="p-sec card"><h2>کلمه‌هایی که بیشتر برگزیدی</h2>${freqHTML(D, 7)}</section>
-    <section class="p-sec card"><h2>احساس‌هایی که کنار هم اومدن</h2>${pairsHTML(D, 5)}</section>`;
+      : `<section class="p-sec card"><h2>چی بیشتر گفتی</h2>${freqHTML(D, 7)}</section>
+    <section class="p-sec card"><h2>چی با چی اومده</h2>${pairsHTML(D, 5)}</section>`;
   return `${head}<div class="p-grid">${storiesCard()}${months}${range}${lists}</div>`;
 }

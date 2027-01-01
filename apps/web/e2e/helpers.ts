@@ -16,6 +16,12 @@ export async function open(page: Page, path = '/?e2e') {
   return errors;
 }
 
+/** From the welcome page into the app, without saying a name. */
+export async function enter(page: Page) {
+  await page.click('[data-act=loginStart]');
+  await page.click('[data-act=loginSkip]');
+}
+
 /** Records the sculpture and the views every ~35 ms while an action plays out. */
 export async function watch(page: Page, act: () => Promise<unknown>, ms = 1800) {
   await act();

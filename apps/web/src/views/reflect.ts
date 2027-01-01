@@ -9,6 +9,7 @@ import {
   fa,
   labelOf,
   pickQuestion,
+  sayOne,
   type Level,
   type MeaningQ,
 } from '@daroon/shared';
@@ -24,7 +25,7 @@ import { wordVars } from './explore';
 /* ═════════════════════════ the check-in, step by step ═════════════════════════
    After the words (step 1, views/explore.ts or the guide), one thing per screen: how strong it was, where and with
    whom, one small question about what was going on, a line of one's own. The stone stays with every step. Every
-   step can save right there («ثبت کن»); nothing but the words is required, and nothing already said is repeated. */
+   step can save right there («همینو ثبت کن»); nothing but the words is required, and nothing already said is repeated. */
 export const STEPS = ['strength', 'where', 'ask', 'note'] as const;
 export type Step = (typeof STEPS)[number];
 export const stepOf = (): Step => STEPS[Math.max(0, Math.min(STEPS.length - 1, S.draft.step || 0))];
@@ -47,8 +48,8 @@ export function progressBar(i: number, n = 5): string {
 }
 const progress = () => progressBar(1 + (S.draft.step || 0));
 
-const saveLabel = () => (S.editing ? 'ذخیره کن' : 'ثبت کن');
-const nameless = () => (S.draft.context?.kind === 'body' ? 'حسی در بدن' : 'حالی بی‌نام');
+const saveLabel = () => (S.editing ? 'همینو ذخیره کن' : 'همینو ثبت کن');
+const nameless = () => (S.draft.context?.kind === 'body' ? 'یه حسی توی تنم' : 'حال بی‌اسم');
 /** «How strong?»: one glass row per feeling, filled from the right with its colour and settling on five anchors
     (ui/strength.ts moves it). A check-in without a word has one row for the whole. */
 function rowsHTML(): string {
@@ -78,11 +79,17 @@ function rowsHTML(): string {
 const acts = (label: string, act: string): string =>
   `<div class="acts r-acts">${duo({ label: saveLabel(), act: 'save' }, { label, act })}</div>`;
 
+/** Asked about the person, not about a colour: «چقدر نگران بودی؟». */
+function howMuch(): string {
+  const l = S.draft.items;
+  return l.length > 1 ? 'هر کدوم چقدر بود؟' : l.length ? `چقدر ${esc(sayOne({ key: l[0].key }))}؟` : 'چقدر بود؟';
+}
+
 function stepBody(step: Step): string {
   const d = S.draft;
   if (step === 'strength') {
-    return `<h1 class="r-q" tabindex="-1" data-autofocus>${d.items.length > 1 ? 'هر کدوم چقدر پررنگ بود؟' : 'چقدر پررنگ بود؟'}</h1>
-      ${d.context ? `<p class="r-ctx">${esc(d.context.name)}: ${esc(d.context.value)} · از جواب‌های خودت</p>` : ''}
+    return `<h1 class="r-q" tabindex="-1" data-autofocus>${howMuch()}</h1>
+      ${d.context ? `<p class="r-ctx">${esc(d.context.name)}: ${esc(d.context.value)}</p>` : ''}
       ${rowsHTML()}
       ${acts('بعدی', 'rNext')}`;
   }
@@ -103,15 +110,15 @@ function stepBody(step: Step): string {
             `<button role="radio" data-act="rAnswer" data-q="${q}" data-a="${a}" aria-checked="${d.meaning?.a === a}">${ANSWER_LABEL[a]}</button>`,
         )
         .join('')}</div>
-      ${acts('رد شو', 'rSkip')}`;
+      ${acts('بگذریم', 'rSkip')}`;
   }
   return `<h1 class="r-q" tabindex="-1" data-autofocus>${NOTE_ASK}</h1>
     <p class="r-hint"></p>
     <div class="note r-note"><label class="vh" for="noteInput">یادداشت</label>
       <div class="n-box"><textarea id="noteInput" rows="1" placeholder="${voiceHint()}">${esc(d.note)}</textarea>${voiceButton()}</div>
-      <span class="private">${IC.lock}فقط روی همین دستگاه می‌مونه، جایی فرستاده نمی‌شه.</span></div>
+      <span class="private">${IC.lock}پیش خودت می‌مونه، روی همین دستگاه.</span></div>
     ${voiceWords()}
-    <div class="acts r-acts">${solo({ label: saveLabel(), act: 'save' })}</div>`;
+    <div class="acts r-acts">${solo({ label: S.editing ? 'ذخیره‌ش کن' : 'ثبتش کن', act: 'save' })}</div>`;
 }
 
 /** The round glass button at the start of a check-in's header. */
@@ -124,14 +131,14 @@ export function armDiscard(on: boolean) {
   const b = $('.r-close[data-act="discard"]');
   if (!b) return;
   b.classList.toggle('armed', on);
-  b.innerHTML = on ? 'پاک بشه؟' : IC.close;
+  b.innerHTML = on ? 'پاک شه؟' : IC.close;
   if (on) b.removeAttribute('aria-label');
   else b.setAttribute('aria-label', 'بستن');
 }
 
 export function vReflect() {
   const step = stepOf();
-  return `<div class="flow-head">${backButton('rBack', S.draft.step ? 'قبلی' : 'کلمه‌ها')}${progress()}<button class="fh-btn r-close" data-act="${S.editing ? 'back' : 'discard'}" aria-label="${S.editing ? 'انصراف' : 'بستن'}">${IC.close}</button></div>
+  return `<div class="flow-head">${backButton('rBack', S.draft.step ? 'قبلی' : 'کلمه‌ها')}${progress()}<button class="fh-btn r-close" data-act="${S.editing ? 'back' : 'discard'}" aria-label="${S.editing ? 'ولش کن' : 'بستن'}">${IC.close}</button></div>
   <div class="r-grid" data-step="${step}" style="--n:${Math.max(1, S.draft.items.length)}">
     <div class="r-stage"><div class="anchor-reflect" data-anchor></div></div>
     <div class="r-body" id="rbody">${stepBody(step)}</div>

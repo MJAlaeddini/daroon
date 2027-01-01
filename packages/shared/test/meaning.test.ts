@@ -40,7 +40,7 @@ describe('how strong', () => {
       ],
       [],
     );
-    expect(p).toContain('"شدت":"غم: خیلی زیاد، امید: کم"');
+    expect(p).toContain('"شدت":"غم: خیلی زیاد، امید: یه کم"');
     expect(p).toContain('"شدت":"زیاد"');
     expect(p).toContain('"شدت":null');
   });

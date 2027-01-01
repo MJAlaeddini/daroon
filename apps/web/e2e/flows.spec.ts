@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { open, settle } from './helpers';
+import { enter, open, settle } from './helpers';
 
 /** A DOM click: these tests check logic, not hit-testing (the acceptance suite covers that). */
 async function tap(page: Page, sel: string) {
@@ -21,7 +21,7 @@ const Q2 = {
 test('every guided path ends in suggestions, or the "no name yet" screen for unsure answers', async ({ page }) => {
   test.setTimeout(240_000);
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   for (const [q1, opts] of Object.entries(Q2)) {
     for (const q2 of opts) {
       await page.evaluate("__daroon.go('today', { push: false })");
@@ -42,7 +42,7 @@ test("a word is breathed into the stone and shows it in the verse; its finer wor
   page,
 }) => {
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   await page.click('[data-act=startA]');
   await settle(page, 1300);
@@ -89,7 +89,7 @@ test("a word is breathed into the stone and shows it in the verse; its finer wor
 
 test('a saved entry with a note survives a reload; three words at most', async ({ page }) => {
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   await page.click('[data-act=startA]');
   await settle(page, 1300);
@@ -119,7 +119,7 @@ test('a check-in goes step by step: strength, where, one small question, a line;
   page,
 }) => {
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   await page.click('[data-act=startA]');
   await settle(page, 1300);
@@ -161,7 +161,7 @@ test('a check-in goes step by step: strength, where, one small question, a line;
 
 test('a check-in can say who or what was around (two at most), and patterns take a yes or a no', async ({ page }) => {
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   await page.click('[data-act=startA]');
   await settle(page, 1300);
@@ -207,7 +207,7 @@ test('a check-in can say who or what was around (two at most), and patterns take
 
 test('deleting can be undone, and works without an account', async ({ page }) => {
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   const id = await page.evaluate('__daroon.DB.entries.find(e => e.demo && e.day === __daroon.todayKey())?.id');
   test.skip(!id, 'no sample entry today');
@@ -226,7 +226,7 @@ test('deleting can be undone, and works without an account', async ({ page }) =>
 
 test('a check-in opens in its own sheet, asks before deleting, and leads to editing', async ({ page }) => {
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   // the past day with the most sample check-ins
   const day = await page.evaluate(() => {
@@ -256,7 +256,7 @@ test('a check-in opens in its own sheet, asks before deleting, and leads to edit
   expect(await page.locator('#layer .ed-title').count()).toBe(1);
   // the first touch only asks, and a touch elsewhere takes it back
   await page.click('#layer .ed-del');
-  await expect(page.locator('#layer .ed-del')).toContainText('حذف بشه؟');
+  await expect(page.locator('#layer .ed-del')).toContainText('پاکش کنم؟');
   await page.click('#layer .ed-title');
   await expect(page.locator('#layer .ed-del.arm')).toHaveCount(0);
   await page.click('#layer [data-act=edit]');
@@ -273,7 +273,7 @@ test('the email sign-in sheet validates the address before asking the server', a
   await settle(page, 300);
   await page.fill('#loginEmailInput', 'نه-ایمیل');
   await page.click('[data-form=loginEmail] .primary');
-  await expect(page.locator('#loginEmailInputMsg')).toHaveText('این نشونی ایمیل درست به نظر نمی‌رسه.');
+  await expect(page.locator('#loginEmailInputMsg')).toHaveText('این ایمیل درست نیست. یه نگاه دیگه بنداز.');
 });
 
 test('the account fields answer while they are typed, and nothing typed is lost', async ({ page }) => {
@@ -291,7 +291,7 @@ test('the account fields answer while they are typed, and nothing typed is lost'
   // what is typed starts at the left edge
   await page.fill('#loginUser', '');
   await page.locator('#loginUser').pressSequentially('yahya_n');
-  await expect(page.locator('#loginUserMsg')).toHaveText('با حروف انگلیسی');
+  await expect(page.locator('#loginUserMsg')).toHaveText('هر چی دوست داری، با حروف انگلیسی');
   const box = await page
     .locator('#loginUser')
     .evaluate((el) => [getComputedStyle(el).direction, getComputedStyle(el).textAlign]);
@@ -300,7 +300,7 @@ test('the account fields answer while they are typed, and nothing typed is lost'
   await page.locator('#loginPw').pressSequentially('short');
   await expect(page.locator('#loginPwMsg')).toContainText('۳ تا دیگه');
   await page.click('[data-form=loginPassword] .primary');
-  await expect(page.locator('#loginPwMsg')).toContainText('رمز دست‌کم ۸ حرفه');
+  await expect(page.locator('#loginPwMsg')).toContainText('رمز حداقل ۸ حرفه');
   await expect(page.locator('#loginPw')).toHaveValue('short');
   await expect(page.locator('#loginPw')).toHaveAttribute('aria-describedby', 'loginPwMsg');
   // the eye shows and hides the password
@@ -332,12 +332,12 @@ test('making an account asks for two things, then for a name; nothing jumps on t
   const at = () => page.locator('.authform .primary').evaluate((el) => Math.round(el.getBoundingClientRect().top));
   const before = await at();
   await page.locator('#loginUser').pressSequentially('yahya');
-  await expect(page.locator('#loginUserMsg')).toHaveText('این نام کاربری آزاده.');
+  await expect(page.locator('#loginUserMsg')).toHaveText('خوبه، کسی برش نداشته.');
   await page.locator('#loginPw').pressSequentially('a quiet river 7');
   await expect(page.locator('#loginPwMsg')).toHaveClass(/ok/);
   expect(Math.abs((await at()) - before)).toBeLessThanOrEqual(1);
   await page.click('[data-form=loginPassword] .primary');
-  await expect(page.locator('.sheet h2')).toHaveText('چی صدات کنیم؟');
+  await expect(page.locator('.sheet h2')).toHaveText('دوست داری چی صدات کنم؟');
   await settle(page, 900);
   // the app is already there behind the sheet, and the name field has the focus
   expect(await page.evaluate('__daroon.S.view')).toBe('today');
@@ -371,12 +371,12 @@ test('a forgotten password: a code by email where there is mail, the truth where
   await expect(page.locator('#loginPwMsg')).toContainText('۳ تا دیگه');
   await page.fill('#loginPw', 'a new password');
   await page.click('[data-form=loginCode] .primary');
-  await expect(page.locator('#authErr')).toHaveText('این ایمیل به هیچ حسابی وصل نیست.');
+  await expect(page.locator('#authErr')).toHaveText('با این ایمیل حسابی پیدا نکردم.');
   // nothing typed is lost with the answer
   await expect(page.locator('#loginPw')).toHaveValue('a new password');
   mail = false;
   await forgot();
-  await expect(page.locator('.auth-lead')).toContainText('فعلاً ایمیل نمی‌فرسته');
+  await expect(page.locator('.auth-lead')).toContainText('فعلاً نمی‌تونم ایمیل بفرستم');
   await expect(page.locator('.authform')).toHaveCount(0);
 });
 
@@ -391,7 +391,7 @@ test('after the first check-in a sheet offers to keep the traces, once', async (
   );
   await open(page);
   // the welcome page asks for nothing: one touch and the app is open
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   expect(await page.evaluate('__daroon.S.sheet')).toBeNull();
   await page.click('[data-act=startA]');
@@ -404,13 +404,13 @@ test('after the first check-in a sheet offers to keep the traces, once', async (
   await page.click('[data-act=doneClose]');
   await settle(page, 2200);
   expect(await page.evaluate('__daroon.S.sheet')).toBe('login');
-  await expect(page.locator('.sheet h2')).toHaveText('نگهش داریم؟');
+  await expect(page.locator('.sheet h2')).toHaveText('اگه گوشیت عوض شد چی؟');
   // a taken username comes with free ones; one touch takes one
   await page.locator('#loginUser').pressSequentially('yahya');
   await expect(page.locator('#userSug .chip')).toHaveCount(2);
   await page.click('#userSug .chip >> nth=0');
   await expect(page.locator('#loginUser')).toHaveValue('yahya78');
-  await expect(page.locator('#loginUserMsg')).toHaveText('این نام کاربری آزاده.');
+  await expect(page.locator('#loginUserMsg')).toHaveText('خوبه، کسی برش نداشته.');
   // «بعداً» closes it, and it does not come back on its own
   await page.click('.auth-more [data-act=closeSheet]');
   await settle(page, 600);
@@ -462,7 +462,7 @@ test.describe('swiping', () => {
   test.use({ hasTouch: true, isMobile: true });
   test('a sideways swipe moves between the tabs; a short one springs back', async ({ page }) => {
     await open(page);
-    await page.click('[data-act=loginSkip]');
+    await enter(page);
     await settle(page, 1500);
     const cdp = await page.context().newCDPSession(page);
     const view = () => page.evaluate('__daroon.S.view');
@@ -501,7 +501,7 @@ test.describe('swiping', () => {
     page,
   }) => {
     const errors = await open(page);
-    await page.click('[data-act=loginSkip]');
+    await enter(page);
     await settle(page, 1500);
     await page.evaluate("__daroon.engine.setSpec({ items: [{ key: 'آرامش' }, { key: 'نگرانی' }] })");
     await settle(page, 1800);
@@ -585,7 +585,7 @@ test.describe('swiping', () => {
 
   test('on the calendar a sideways swipe changes the month instead of the tab', async ({ page }) => {
     await open(page);
-    await page.click('[data-act=loginSkip]');
+    await enter(page);
     await settle(page, 1200);
     await page.evaluate("__daroon.S.arch.mode = 'month'; __daroon.go('archive', { push: false })");
     await settle(page, 1500);
@@ -612,7 +612,7 @@ test.describe('swiping', () => {
 
   test('an entry swiped to the left shows its actions; delete removes it and the tab stays', async ({ page }) => {
     await open(page);
-    await page.click('[data-act=loginSkip]');
+    await enter(page);
     await settle(page, 1200);
     const id = await page.evaluate('__daroon.DB.entries.find(e => e.demo && e.day === __daroon.todayKey())?.id');
     test.skip(!id, 'no sample entry today');
@@ -645,7 +645,7 @@ test('a painted mix is drawn from its own painting on both grounds, and any othe
   page,
 }) => {
   const errors = await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   await page.click('[data-act=startA]');
   await settle(page, 1300);
@@ -688,7 +688,7 @@ test.describe('while the other ground is loading', () => {
       await route.continue();
     });
     await open(page);
-    await page.click('[data-act=loginSkip]');
+    await enter(page);
     await settle(page, 1500);
     // the most of the canvas that was painted in any of eight frames in a row
     const seen = () =>
@@ -776,7 +776,7 @@ const sizes = (page: import('@playwright/test').Page, click: string, ms = 1400) 
 test('the stone changes size smoothly between the steps, both ways', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 1300);
   await page.click('[data-act=startA]');
   await settle(page, 1300);
@@ -812,7 +812,7 @@ for (const at of [
   }) => {
     await page.setViewportSize({ width: at.width, height: at.height });
     await open(page);
-    await page.click('[data-act=loginSkip]');
+    await enter(page);
     await settle(page, 1300);
     await page.click('[data-act=startA]');
     await settle(page, 1500);
@@ -836,17 +836,17 @@ for (const at of [
     await settle(page, 300);
     const first = await capsule();
     expect(first).toHaveLength(3);
-    for (const label of ['بعدی', 'بعدی', 'رد شو', 'ثبت کن', 'تمام']) {
+    for (const label of ['بعدی', 'بعدی', 'بگذریم', 'ثبتش کن', 'تا بعد']) {
       await page.$$eval('.duo > .primary', (l) => (l[l.length - 1] as HTMLElement).click());
-      await settle(page, label === 'تمام' ? 3600 : 1700); // the page's own entrance is over
+      await settle(page, label === 'تا بعد' ? 3600 : 1700); // the page's own entrance is over
       await expect(page.locator('.duo > .primary').last()).toHaveText(label);
       // on its side the saved screen has no two halves: its capsule keeps the height and stands in the middle
       const now = await capsule(),
         place = (l: typeof now) =>
-          l.map(([x, ...rest]) => (label === 'تمام' && at.width > at.height ? rest : [x, ...rest]));
+          l.map(([x, ...rest]) => (label === 'تا بعد' && at.width > at.height ? rest : [x, ...rest]));
       // where there is one way on, its lit piece fills the capsule
       const both = now.length === 3;
-      expect(both, label).toBe(label === 'بعدی' || label === 'رد شو');
+      expect(both, label).toBe(label === 'بعدی' || label === 'بگذریم');
       expect(place(both ? now : now.slice(0, 1)), label).toEqual(place(both ? first : first.slice(0, 1)));
     }
   });
@@ -854,7 +854,7 @@ for (const at of [
 test('no stone reaches out of its own space, whatever its shape', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 1300);
   await page.click('[data-act=startA]');
   await settle(page, 1300);
@@ -899,7 +899,7 @@ test('no stone reaches out of its own space, whatever its shape', async ({ page 
 
 test('each feeling has its own strength: its row follows the finger and rests on an anchor', async ({ page }) => {
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   await page.click('[data-act=startA]');
   await settle(page, 1300);
@@ -943,7 +943,7 @@ test('each feeling has its own strength: its row follows the finger and rests on
   await expect.poll(levels).toEqual([4, 2]);
   await rows.nth(1).press('ArrowRight');
   await expect.poll(levels).toEqual([4, 1]);
-  await expect(rows.nth(1)).toHaveAttribute('aria-valuetext', 'خیلی کم');
+  await expect(rows.nth(1)).toHaveAttribute('aria-valuetext', 'یه ذره');
   expect(await page.evaluate(() => String(getSelection()))).toBe('');
   // both are still there after a step forward and back
   await page.click('[data-act=rNext]');
@@ -956,7 +956,7 @@ test('each feeling has its own strength: its row follows the finger and rests on
 
 test('a word of one’s own: the field folds back if left empty', async ({ page }) => {
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   await page.click('[data-act=startA]');
   await settle(page, 1300);
@@ -973,6 +973,9 @@ test('a word of one’s own: the field folds back if left empty', async ({ page 
 test('the welcome page leaves from where it is: the stone starts its flight without a hop', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
+  await page.click('[data-act=loginStart]');
+  await page.waitForSelector('#callMe');
+  await page.waitForTimeout(400);
   const hop = await page.evaluate(
     () =>
       new Promise<number>((res) => {
@@ -1052,7 +1055,7 @@ test('on Friday the week’s story waits on the home page; it is read, answered 
   await page.keyboard.press('ArrowLeft');
   await settle(page, 400);
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('.st-ask')).toHaveText('چی باعث شد چهارشنبه فرق کنه؟');
+  await expect(page.locator('.st-ask')).toHaveText('چهارشنبه چی فرق داشت؟');
   await settle(page, 400);
   await page.fill('#stLine', 'حرف زدن با دوستام');
   await page.click('[data-act=storyKeep]');
@@ -1079,7 +1082,7 @@ test('a month is a few tiles, and the months before it are one tap away', async 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   await page.click('.bottomnav [data-go=patterns]');
   await settle(page, 900);
@@ -1112,7 +1115,7 @@ test('a month is a few tiles, and the months before it are one tap away', async 
 
 test('leaving while the stone is still flying does not leave the next page’s stones blank', async ({ page }) => {
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   await page.click('[data-act=startA]');
   await page.waitForFunction('__daroon.Stage.settled === false');
@@ -1128,7 +1131,7 @@ test('about is four cards to leaf through, with the research behind the last; ev
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   await page.click('#avatarBtn');
   await settle(page, 600);
@@ -1178,7 +1181,7 @@ test('about is four cards to leaf through, with the research behind the last; ev
 test('on a computer a check-in opens beside the calendar, which stays in use', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 900);
   // the past day with the most sample check-ins, in the month's view
   const day = await page.evaluate(() => {
@@ -1225,7 +1228,7 @@ test('on a computer a check-in opens beside the calendar, which stays in use', a
 test('a check-in can be made from the keyboard: Enter goes on, Esc goes back, a number answers', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page);
-  await page.click('[data-act=loginSkip]');
+  await enter(page);
   await settle(page, 1300);
   const at = () => page.evaluate('[__daroon.S.view, __daroon.S.draft.step]');
   const key = async (k: string, ms = 1500) => {
@@ -1277,7 +1280,7 @@ test('a check-in can be made from the keyboard: Enter goes on, Esc goes back, a 
   expect(await page.inputValue('#noteInput')).toBe('یک\n1');
   await key('Escape', 300);
   expect(await at()).toEqual(['reflect', 3]);
-  // «پاک بشه؟» is answered first: Esc takes it back, and nothing is lost
+  // «پاک شه؟» is answered first: Esc takes it back, and nothing is lost
   await page.click('.tb-flow .r-close');
   await expect(page.locator('.r-close.armed')).toHaveCount(1);
   await key('Escape', 500);
@@ -1295,4 +1298,53 @@ test.describe('a large tablet on its side', () => {
     await open(page);
     expect(await page.$eval('.login', (e) => getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(1);
   });
+});
+
+test('the welcome asks what to be called: any name will do, it can wait, and it stays on the device', async ({
+  page,
+}) => {
+  const sent: string[] = [];
+  page.on('request', (r) => r.method() !== 'GET' && sent.push(r.postData() ?? ''));
+  await open(page);
+  const stone = () => page.locator('.login-stage').boundingBox();
+  // where it rests, once its entrance is over (on a slow start that takes longer than `open` waits)
+  await page.$eval('.login-stage', (el) => Promise.all(el.getAnimations().map((x) => x.finished)));
+  const before = await stone();
+  await page.click('[data-act=loginStart]');
+  await expect(page.locator('.login h1')).toHaveText('دوست داری چی صدات کنم؟');
+  await expect(page.locator('#callMe')).toBeFocused();
+  await page.waitForTimeout(400);
+  expect(Math.abs((await stone())!.y - before!.y)).toBeLessThan(1);
+  const ok = page.locator('[data-act=callMe]');
+  await expect(ok).toBeDisabled();
+  await page.fill('#callMe', '  ');
+  await expect(ok).toBeDisabled();
+  await page.fill('#callMe', 'ماهی');
+  await expect(ok).toBeEnabled();
+  await page.press('#callMe', 'Enter');
+  await expect(page.locator('#views .view:not(.leaving) h1')).toContainText('ماهی');
+
+  // the day is told back to them as a sentence, by name
+  await tap(page, '[data-act=startA]');
+  await tap(page, '.word[data-key="آرامش"]');
+  await tap(page, '.word[data-key="نگرانی"]');
+  await tap(page, '[data-act=toReflect]');
+  await expect(page.locator('.r-q')).toHaveText('هر کدوم چقدر بود؟');
+  await tap(page, '[data-act=save]');
+  await expect(page.locator('.done-t')).toHaveText('خوب شد گفتی.');
+  await expect(page.locator('p.done-k')).toHaveText('امروز هم آروم بودی، هم نگران.');
+  await page.click('[data-act=doneClose]');
+  if (await page.locator('[data-act=closeSheet]').count()) await page.keyboard.press('Escape');
+  await expect(page.locator('.t-said')).toHaveText('ماهی، امروز هم آروم بودی، هم نگران.');
+  await expect(page.locator('.t-ask')).toHaveText('الان چطوری؟');
+
+  // and it can be changed without an account
+  await page.click('#avatarBtn');
+  await page.click('[data-act=editName]');
+  await page.fill('#loginName', 'ماه');
+  await page.press('#loginName', 'Enter');
+  await expect(page.locator('.t-said')).toContainText('ماه، امروز');
+  expect(sent.join('')).not.toContain('ماه');
+  await page.reload();
+  await expect(page.locator('.t-said')).toContainText('ماه، امروز');
 });

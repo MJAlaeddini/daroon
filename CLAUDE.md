@@ -29,7 +29,7 @@ psql -h localhost -p 5433 -U daroon -d postgres -c "create database daroon_test"
   Spacing, type, radii and feelings' colours come from one scale (`docs/architecture.md`, Look; `test/scale.test.ts` checks it).
   Run them after any change under `apps/web/src`. The owner is very sensitive to choreography, clutter and typography.
   Before touching motion (transitions, presses, entrances, loading, haptics), read `.claude/skills/daroon-motion`.
-- **User-facing text is colloquial Persian** («می‌شه»، «نمی‌دونم»). Never mention "AI" in the UI; stories are written by a language model
+- **User-facing text is colloquial Persian** («می‌شه»، «نمی‌دونم»). Read `docs/voice.md` before writing any; sentences about feelings come from `packages/shared/src/say.ts`. Never mention "AI" in the UI; stories are written by a language model
   (any OpenAI-compatible API, `STORY_API_URL`) but presented simply as the week's story. Code, comments, commits and docs are in English.
 - **Notes never reach the server.** Sync sends entries without `note`; a story request carries the week's notes for that one
   call only. Keep it that way.

@@ -100,7 +100,7 @@ describe('emotion stone: resolving a choice', () => {
 
   it('describes the stone in words, so colour is never the only cue', () => {
     expect(describeStone(['sadness', 'anger', 'hope'])).toBe('سنگ ترکیبی: غم، خشم، امید');
-    expect(describeStone([])).toBe('سنگ آرام، هنوز بی‌نام');
+    expect(describeStone([])).toBe('سنگ آرام، هنوز بی‌اسم');
   });
 });
 

@@ -20,7 +20,7 @@ export function addCustom(text, ripple = true) {
   text = text.trim().replace(/\s+/g, ' ');
   if (!text) return false;
   if (S.draft.items.length >= 3) {
-    toast('سه کلمه انتخاب کردی. برای کلمه‌ی تازه، یکی رو بردار.');
+    toast('سه تا شد. یکی رو بردار تا جا باز شه.');
     return false;
   }
   const key = 'custom:' + text;
@@ -55,7 +55,7 @@ export function toReflect() {
   go('reflect');
   engine.pulse(-0.4, 600);
 }
-export function exitFlow(msg = 'باشه. هر وقت خواستی، همین‌جاست.') {
+export function exitFlow(msg = 'باشه. هر وقت خواستی، من همین‌جام.') {
   S.draft = newDraft();
   S.guide = null;
   S.editing = null;
@@ -122,7 +122,7 @@ export async function saveDraft() {
     S.view = 'archive';
     renderView();
     if (!isWide() && e && S.arch.mode === 'month') setTimeout(() => openDaySheet(day), 350);
-    toast('تغییرات ذخیره شد.');
+    toast('عوضش کردم.');
     return;
   }
   const now = new Date();

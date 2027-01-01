@@ -16,6 +16,8 @@ import {
   keyAdd,
   keyOfJ,
   labelOf,
+  sayDay,
+  sayFeelings,
   todayKey,
   wdIndex,
   weekStart,
@@ -96,7 +98,7 @@ export function vArchive() {
       <div id="archCal">${A.mode === 'month' ? monthHTML() : weekHTML()}</div>
 
     </div>
-    <aside class="a-detail" id="archDetail" aria-label="جزئیات روز">${isWide() ? dayDetailHTML(A.sel, false) : ''}</aside>
+    <aside class="a-detail" id="archDetail" aria-label="این روز">${isWide() ? dayDetailHTML(A.sel, false) : ''}</aside>
   </div>`;
 }
 export function jumpHTML() {
@@ -111,10 +113,10 @@ export function jumpHTML() {
   });
   return `<div class="jump" role="group" aria-label="رفتن به ماه یا سال">
     <div class="jy"><button class="ib" data-act="jy" data-d="-1" aria-label="سال قبل">${IC.prev}</button><strong class="num">${fa(y)}</strong><button class="ib" data-act="jy" data-d="1" aria-label="سال بعد">${IC.next}</button></div>
-    <div class="jm">${J_MONTHS.map((m, i) => `<button data-act="jm" data-m="${i + 1}" aria-pressed="${cur.jy === y && cur.jm === i + 1}">${m}<small class="num">${counts[i] ? fa(counts[i]) + ' ردپا' : ''}</small></button>`).join('')}</div></div>`;
+    <div class="jm">${J_MONTHS.map((m, i) => `<button data-act="jm" data-m="${i + 1}" aria-pressed="${cur.jy === y && cur.jm === i + 1}">${m}<small class="num">${counts[i] ? fa(counts[i]) + ' بار' : ''}</small></button>`).join('')}</div></div>`;
 }
 export function dayLabel(k, list) {
-  return `${fmtDay(k)}، ${list.length ? fa(list.length) + ' ردپا' : 'بدون ردپا'}${k === todayKey() ? '، امروز' : ''}`;
+  return `${fmtDay(k)}، ${list.length ? fa(list.length) + ' بار سر زدی' : 'خالی'}${k === todayKey() ? '، امروز' : ''}`;
 }
 export function monthHTML() {
   const A = S.arch,
@@ -140,14 +142,8 @@ function dayCardHTML(k: string): string {
     tk = todayKey(),
     j = jOfKey(k),
     rel = k === tk ? 'امروز، ' : k === keyAdd(tk, -1) ? 'دیروز، ' : '',
-    words = [...new Set(list.flatMap((e) => e.emotions.map((x) => labelOf(x.key))))];
-  const line = !list.length
-    ? k > tk
-      ? 'این روز هنوز نیومده.'
-      : 'ردپایی نداره.'
-    : words.length
-      ? words.slice(0, 4).map(esc).join('، ')
-      : 'حالی بی‌نام';
+    said = sayDay(list, (w) => esc(w));
+  const line = !list.length ? (k > tk ? 'هنوز بهش نرسیدیم.' : 'چیزی ننوشتی.') : said ? `${said}.` : 'حالت اسم نداشت.';
   return `<button class="mday" data-act="openDay" data-k="${k}">
     <span class="trw">${list.length ? traceImg(daySpec(k)) : '<span class="wk-empty"></span>'}</span>
     <span class="mday-t"><b>${rel}${WD[wdIndex(k)]} ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}</b><small>${line}</small></span>${IC.next}</button>`;
@@ -188,7 +184,20 @@ export function weekHTML() {
       ? `<button class="storybtn" data-act="weekStory" data-w="${s0}">${traceImg(aggregate(all, 'w' + s0))}داستان این هفته</button>`
       : '';
   const summary = `<div class="wsum"><div class="wflow" style="background:linear-gradient(to left,${flow})" aria-hidden="true"></div>
-      <p class="wsum-t">${all.length ? `${fa(withT)} روز از هفت روز این هفته ردپا داره${top.length ? `؛ بیشتر از همه ${top.map(([k]) => `«${esc(labelOf(k))}»`).join('، ')}` : ''}.` : s0 > tk ? 'این هفته هنوز نیومده.' : 'این هفته ردپایی نداره.'}</p>
+      <p class="wsum-t">${
+        all.length
+          ? `این هفته ${fa(withT)} روز نوشتی.${
+              top.length
+                ? ` بیشتر از همه ${sayFeelings(
+                    top.map(([key]) => ({ key })),
+                    (w) => esc(w),
+                  )}.`
+                : ''
+            }`
+          : s0 > tk
+            ? 'هنوز به این هفته نرسیدیم.'
+            : 'این هفته چیزی ننوشتی. اشکالی هم نداره.'
+      }</p>
       ${story}</div>`;
   const strip = `<div class="wribbon" id="calGrid" role="group" aria-label="روزهای هفته">${ribbon}</div>`;
   if (isWide()) return strip + summary;
@@ -200,7 +209,7 @@ export function weekHTML() {
  */
 export function dayMeta(list: { time: string }[]) {
   // each card already shows its own time; the day only says how many
-  return list.length ? `${fa(list.length)} ردپا` : '';
+  return list.length ? `${list.length === 1 ? 'یه' : fa(list.length)} بار سر زدی.` : '';
 }
 /** The colour of a day's first feeling, for the soft light under its stone when it is chosen. */
 function dayTint(k: string) {
@@ -217,7 +226,7 @@ export function dayHeroHTML(k: string) {
     j = jOfKey(k),
     rel = k === tk ? 'امروز' : k === keyAdd(tk, -1) ? 'دیروز' : '';
   // the rows below are the count; words only when there are none
-  const meta = list.length ? '' : k > tk ? 'این روز هنوز نیومده.' : 'ردپایی نداره.';
+  const meta = list.length ? '' : k > tk ? 'هنوز بهش نرسیدیم.' : k === tk ? 'امروز هنوز خالیه.' : 'این روز ننوشتی.';
   return `<section class="wk2-day" aria-label="${fmtDay(k)}">
     <div class="wk2-stage"><div class="anchor-day" data-anchor data-scale=".5"></div></div>
     <h2 class="wk2-title" aria-live="polite"><span>${WD[wdIndex(k)]}، ${fa(j.jd)} ${J_MONTHS[j.jm - 1]}</span>${rel ? `<span class="rel">${rel}</span>` : ''}</h2>
@@ -225,7 +234,7 @@ export function dayHeroHTML(k: string) {
 }
 /** A check-in's feelings in a row of words. */
 const entryWords = (e): string =>
-  e.emotions.length ? e.emotions.map((x) => esc(labelOf(x.key))).join('، ') : 'حالی بی‌نام';
+  e.emotions.length ? e.emotions.map((x) => esc(labelOf(x.key))).join('، ') : 'بی‌اسم';
 export function ctxLine(c) {
   return c ? `<p class="ent-ctx"><span>${c.name}:</span> ${esc(c.value)}</p>` : '';
 }
@@ -245,13 +254,13 @@ export function entryHTML(e) {
       <button class="sw-edit" data-act="edit" data-id="${e.id}" tabindex="-1">${IC.edit}</button>
     </div>
     <div class="ent-card" data-act="openEnt" data-id="${e.id}">
-      <button class="ent-mark ${e.emotions.length ? '' : 'un'}" data-act="openEnt" data-id="${e.id}" aria-label="دیدن ردپای ساعت ${t}">${traceImg(entrySpec(e))}</button>
+      <button class="ent-mark ${e.emotions.length ? '' : 'un'}" data-act="openEnt" data-id="${e.id}" aria-label="دیدن نوشته‌ی ساعت ${t}">${traceImg(entrySpec(e))}</button>
       <p class="ent-feels">${entryWords(e)}</p>
       ${e.note ? `<span class="ent-has">${IC.note}<span class="vh">یادداشت داره</span></span>` : ''}
       <span class="ent-when num">${t}</span>
       <div class="ent-tools">
-        <button class="tool more" data-act="entMore" data-id="${e.id}" aria-expanded="false" aria-label="ویرایش یا حذف ردپای ساعت ${t}">${IC.more}</button>
-        <span class="ent-acts"><button class="tool" data-act="edit" data-id="${e.id}" aria-label="ویرایش ردپای ساعت ${t}" title="ویرایش">${IC.edit}</button><button class="tool danger del" data-act="askDel" data-id="${e.id}" aria-label="حذف ردپای ساعت ${t}" title="حذف">${IC.trash}<span class="del-t" aria-hidden="true">حذف؟</span></button></span>
+        <button class="tool more" data-act="entMore" data-id="${e.id}" aria-expanded="false" aria-label="عوض کردن یا پاک کردن نوشته‌ی ساعت ${t}">${IC.more}</button>
+        <span class="ent-acts"><button class="tool" data-act="edit" data-id="${e.id}" aria-label="عوض کردن نوشته‌ی ساعت ${t}" title="عوض کردن">${IC.edit}</button><button class="tool danger del" data-act="askDel" data-id="${e.id}" aria-label="پاک کردن نوشته‌ی ساعت ${t}" title="پاک کردن">${IC.trash}<span class="del-t" aria-hidden="true">پاک شه؟</span></button></span>
       </div>
     </div></li>`;
 }
@@ -269,10 +278,13 @@ export function entryDetailHTML(e, back = false) {
     whole = perFeeling ? '' : LEVEL_LABEL[e.level] || INTENSITY_LABEL[e.intensity];
   /* how strong it was, and the small question's answer: quiet lines, only when there is something in them */
   const more = [
-    ...(whole ? [`پررنگی ${whole}`] : []),
+    ...(whole ? [`${whole} بود`] : []),
     ...e.emotions
       .filter((x) => isLevel(x.level))
-      .map((x) => `${e.emotions.length > 1 ? esc(labelOf(x.key)) : 'پررنگی'} ${LEVEL_LABEL[x.level]}`),
+      .map(
+        (x) =>
+          `${e.emotions.length > 1 ? `${esc(labelOf(x.key))} ${LEVEL_LABEL[x.level]}` : `${LEVEL_LABEL[x.level]} بود`}`,
+      ),
   ];
   const said =
     e.meaning && MEANING[e.meaning.q]
@@ -291,8 +303,8 @@ export function entryDetailHTML(e, back = false) {
         ${e.note ? `<p class="ed-note">${esc(e.note)}</p>` : ''}
       </div>
       <div class="ed-acts"><div class="duo">
-        <button class="quiet ed-del" data-act="askDel" data-id="${e.id}" aria-label="حذف این ردپا"><span class="ed-del-l">حذف</span><span class="ed-del-q" aria-hidden="true">حذف بشه؟</span></button>
-        <button class="primary" data-act="edit" data-id="${e.id}"><span>ویرایش</span></button>
+        <button class="quiet ed-del" data-act="askDel" data-id="${e.id}" aria-label="پاک کردن این نوشته"><span class="ed-del-l">پاکش کن</span><span class="ed-del-q" aria-hidden="true">پاکش کنم؟</span></button>
+        <button class="primary" data-act="edit" data-id="${e.id}"><span>عوضش کن</span></button>
       </div></div>
     </div>`;
 }
@@ -301,8 +313,8 @@ export function dayEntriesHTML(k: string) {
   const list = dayList(k),
     tk = todayKey();
   return list.length
-    ? `<ol class="ents">${list.map(entryHTML).join('')}</ol>${k === tk ? '<div class="dd-empty"><button class="link" data-act="newToday">ردپای تازه برای امروز</button></div>' : ''}`
-    : `<div class="dd-empty">${k > tk ? '' : k === tk ? '<button class="primary" data-act="newToday">ثبت ردپای امروز</button>' : '<p>لازم نیست همه‌ی روزها ثبت بشن.</p>'}</div>`;
+    ? `<ol class="ents">${list.map(entryHTML).join('')}</ol>${k === tk ? '<div class="dd-empty"><button class="link" data-act="newToday">بازم می‌خوام بگم</button></div>' : ''}`
+    : `<div class="dd-empty">${k > tk ? '' : k === tk ? '<button class="primary" data-act="newToday">می‌خوام بگم</button>' : '<p>اشکالی هم نداره.</p>'}</div>`;
 }
 export function dayDetailHTML(k: string, inSheet?: boolean): any {
   const list = dayList(k),
@@ -313,6 +325,6 @@ export function dayDetailHTML(k: string, inSheet?: boolean): any {
       <p class="dd-meta">${dayMeta(list)}</p></div></div>`;
   const body = list.length
     ? dayEntriesHTML(k)
-    : `<div class="dd-empty">${k > tk ? '<p>این روز هنوز نیومده.</p>' : k === tk ? '<p>امروز هنوز ردپایی نداره.</p><button class="primary" data-act="newToday">ثبت ردپای امروز</button>' : '<p>این روز ردپایی نداره. لازم نیست همه‌ی روزها ثبت بشن.</p>'}</div>`;
+    : `<div class="dd-empty">${k > tk ? '<p>هنوز بهش نرسیدیم.</p>' : k === tk ? '<p>امروز هنوز خالیه.</p><button class="primary" data-act="newToday">می‌خوام بگم</button>' : '<p>این روز ننوشتی. اشکالی هم نداره.</p>'}</div>`;
   return inSheet ? { head, body } : `<div class="dd">${head}<div class="dd-body">${body}</div></div>`;
 }

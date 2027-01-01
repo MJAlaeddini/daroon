@@ -11,6 +11,7 @@ import {
   jOfKey,
   labelOf,
   monthFacts,
+  sayFeelings,
   todayKey,
   type CoreKey,
   type MonthFacts,
@@ -21,25 +22,26 @@ import {
 import { esc } from '../core/util';
 import { cvars } from '../domain/lexicon';
 import { stone } from '../features/stories';
+import { hey } from '../features/name';
 import { S } from '../state/app';
 import { DB, visible } from '../state/store';
 import { wordVars } from './explore';
 import { shownPatterns } from './patterns';
 
-/** How each feeling reads as «this month you were mostly …», as «… more» beside a setting, and as something you have. */
-const WORDS: Record<CoreKey, { most: string; more: string; yours: string }> = {
-  آرامش: { most: 'بیشتر آروم بودی', more: 'آروم‌تری', yours: 'آرامشت' },
-  امید: { most: 'بیشتر امیدوار بودی', more: 'امیدوارتری', yours: 'امیدت' },
-  خوشحالی: { most: 'بیشتر خوشحال بودی', more: 'خوشحال‌تری', yours: 'خوشحالیت' },
-  اشتیاق: { most: 'بیشتر ذوق داشتی', more: 'ذوقت بیشتره', yours: 'ذوقت' },
-  سردرگمی: { most: 'بیشتر سردرگم بودی', more: 'سردرگم‌تری', yours: 'سردرگمیت' },
-  نگرانی: { most: 'بیشتر نگران بودی', more: 'نگران‌تری', yours: 'نگرانیت' },
-  ترس: { most: 'بیشتر ترس داشتی', more: 'ترست بیشتره', yours: 'ترست' },
-  خشم: { most: 'بیشتر عصبانی بودی', more: 'عصبانی‌تری', yours: 'خشمت' },
-  دلخوری: { most: 'بیشتر دلخور بودی', more: 'دلخورتری', yours: 'دلخوریت' },
-  غم: { most: 'بیشتر غمگین بودی', more: 'غمگین‌تری', yours: 'غمت' },
-  دلتنگی: { most: 'بیشتر دلتنگ بودی', more: 'دلتنگ‌تری', yours: 'دلتنگیت' },
-  صمیمیت: { most: 'بیشتر دلت گرم بود', more: 'دلت گرم‌تره', yours: 'صمیمیتت' },
+/** How each feeling reads as «when you get …», as «… more» beside a setting, and as something you have. */
+const WORDS: Record<CoreKey, { when: string; more: string; yours: string }> = {
+  آرامش: { when: 'آروم که می‌شی', more: 'آروم‌تری', yours: 'آرامشت' },
+  امید: { when: 'امیدوار که می‌شی', more: 'امیدوارتری', yours: 'امیدت' },
+  خوشحالی: { when: 'خوشحال که می‌شی', more: 'خوشحال‌تری', yours: 'خوشحالیت' },
+  اشتیاق: { when: 'ذوق که می‌کنی', more: 'ذوقت بیشتره', yours: 'ذوقت' },
+  سردرگمی: { when: 'سردرگم که می‌شی', more: 'سردرگم‌تری', yours: 'سردرگمیت' },
+  نگرانی: { when: 'نگران که می‌شی', more: 'نگران‌تری', yours: 'نگرانیت' },
+  ترس: { when: 'ترس که میاد سراغت', more: 'ترست بیشتره', yours: 'ترست' },
+  خشم: { when: 'عصبانی که می‌شی', more: 'عصبانی‌تری', yours: 'خشمت' },
+  دلخوری: { when: 'دلخور که می‌شی', more: 'دلخورتری', yours: 'دلخوریت' },
+  غم: { when: 'غمگین که می‌شی', more: 'غمگین‌تری', yours: 'غمت' },
+  دلتنگی: { when: 'دلتنگ که می‌شی', more: 'دلتنگ‌تری', yours: 'دلتنگیت' },
+  صمیمیت: { when: 'دلگرم که می‌شی', more: 'دلت گرم‌تره', yours: 'صمیمیتت' },
 };
 const wordsOf = (k: string) => WORDS[k as CoreKey] as (typeof WORDS)[CoreKey] | undefined;
 const WITH: Record<SceneId, string> = {
@@ -86,28 +88,33 @@ function monthsBack(): { enough: number[]; first: number } {
 }
 
 /** `beside`: how many rows of tiles stand next to it on a wide page. */
-function mostTile(f: MonthFacts, beside: number): string {
-  const of = `روز از ${num(f.days)} روزی که نوشتی`;
+function mostTile(f: MonthFacts, beside: number, month: string): string {
   if (!f.most)
-    return `<div class="tile r big plain${beside ? '' : ' only'}" style="--n:${beside}"><div><b>از همه رنگ بودی</b><span>${num(f.days)} روز نوشتی و هیچ حسی خیلی جلوتر از بقیه نبود</span></div></div>`;
+    return `<div class="tile r big plain${beside ? '' : ' only'}" style="--n:${beside}"><div><b>${hey(`${month} همه‌جور حالی داشتی`, esc)}</b><span>از ${num(f.days)} روزی که نوشتی، هیچ حسی خیلی جلوتر از بقیه نبود</span></div></div>`;
   const [a, b] = f.most.keys,
-    say = b ? `${esc(labelOf(a))} و ${esc(labelOf(b))}` : (wordsOf(a)?.most ?? `بیشتر از همه ${esc(labelOf(a))}`);
-  return `<div class="tile r big${beside ? '' : ' only'}" style="${cvars(a)};--n:${beside}"><div><b>${say}</b><span>${b ? 'هرکدوم ' : ''}${num(f.most.days)} ${of}</span></div>${art(a)}</div>`;
+    say = hey(
+      `${month} بیشتر ${sayFeelings(
+        f.most.keys.map((key) => ({ key })),
+        (w) => esc(w),
+      )}`,
+      esc,
+    );
+  return `<div class="tile r big${beside ? '' : ' only'}" style="${cvars(a)};--n:${beside}"><div><b>${say}</b><span>از ${num(f.days)} روزی که نوشتی، ${b ? `هرکدوم ${num(f.most.days)} روز` : `${num(f.most.days)} روزش`}</span></div>${art(a)}</div>`;
 }
 function stayTiles(list: Stay[]): string {
   if (list.length === 1) {
     const s = list[0];
-    return `<div class="tile r fw" style="${tint(s.key)}"><div><b>${wordsOf(s.key)?.yours} معمولاً ${num(s.days)} روزه‌ست</b><span>این ماه ${num(s.runs)} بار اومد و رفت</span></div>${bar(s.days)}</div>`;
+    return `<div class="tile r fw" style="${tint(s.key)}"><div><b>${wordsOf(s.key)?.when}، معمولاً ${num(s.days)} روز می‌مونه</b><span>این ماه ${num(s.runs)} بار اومد و رفت</span></div>${bar(s.days)}</div>`;
   }
   return list
     .map(
       (s) =>
-        `<div class="tile r half stay fw" style="${tint(s.key)}"><span>${wordsOf(s.key)?.yours} معمولاً</span><b>${num(s.days)} روزه‌ست</b>${bar(s.days)}</div>`,
+        `<div class="tile r half stay fw" style="${tint(s.key)}"><span>${wordsOf(s.key)?.when}، معمولاً</span><b>${num(s.days)} روز می‌مونه</b>${bar(s.days)}</div>`,
     )
     .join('');
 }
 function reliefTile(r: NonNullable<MonthFacts['relief']>): string {
-  return `<div class="tile r row" style="${cvars(r.key ?? r.hard)}"><div><b>${WITH[r.scene]} ${esc(labelOf(r.hard))} می‌ره</b><span>${num(r.hits)} بار از ${num(r.runs)} باری که رفت، ${SCENE_WHEN[r.scene]}</span></div>${r.key ? art(r.key) : ''}</div>`;
+  return `<div class="tile r row" style="${cvars(r.key ?? r.hard)}"><div><b>${wordsOf(r.hard)?.yours ?? esc(labelOf(r.hard))} که رفته، بیشتر وقتا ${SCENE_WHEN[r.scene]}</b><span>${num(r.hits)} بار از ${num(r.runs)} باری که رفت</span></div>${r.key ? art(r.key) : ''}</div>`;
 }
 function patternTile(p: Pattern): string {
   const more = wordsOf(p.key)?.more ?? `«${esc(labelOf(p.key))}» بیشتره`;
@@ -115,7 +122,7 @@ function patternTile(p: Pattern): string {
 }
 function shiftTile(s: NonNullable<MonthFacts['shift']>): string {
   const lighter = s.late.hard / s.late.days < s.early.hard / s.early.days;
-  return `<div class="tile r row fw" style="${tint(lighter ? 'آرامش' : 'دلتنگی')}"><div><b>نیمه‌ی دوم ${lighter ? 'سبک‌تر' : 'سنگین‌تر'} گذشت</b><span>روزهای سخت: اول ${num(s.early.hard)} از ${num(s.early.days)}، بعد ${num(s.late.hard)} از ${num(s.late.days)}</span></div><span class="bars" aria-hidden="true">${s.light
+  return `<div class="tile r row fw" style="${tint(lighter ? 'آرامش' : 'دلتنگی')}"><div><b>نیمه‌ی دوم ${lighter ? 'سبک‌تر' : 'سنگین‌تر'} گذشت</b><span>اولش ${num(s.early.hard)} روز از ${num(s.early.days)} روز سخت بود، بعدش ${num(s.late.hard)} از ${num(s.late.days)}</span></div><span class="bars" aria-hidden="true">${s.light
     .map((v, i) => `<i class="${i > 1 ? 'late' : ''}" style="--h:${Math.max(0.12, v ?? 0).toFixed(2)}"></i>`)
     .join('')}</span></div>`;
 }
@@ -123,8 +130,8 @@ function shiftTile(s: NonNullable<MonthFacts['shift']>): string {
 function waitingTile(days: number, past: boolean): string {
   const need = MONTH_RULES.minDays;
   if (past)
-    return `<div class="tile r big plain only"><div><b>این ماه کم نوشتی</b><span>${days ? `فقط ${num(days)} روز؛ برای تعریف کردنش کمه` : 'چیزی از این ماه نداریم'}</span></div></div>`;
-  return `<div class="tile r big plain only"><div><b>هنوز اولشه</b><span>${num(need)} روز که بنویسی، ماهت این‌جا شکل می‌گیره</span></div><span class="dots" role="img" aria-label="${fa(days)} روز از ${fa(need)}">${Array.from({ length: need }, (_, i) => `<i class="${i < days ? 'on' : ''}"></i>`).join('')}</span></div>`;
+    return `<div class="tile r big plain only"><div><b>از این ماه چیز زیادی نمی‌دونم</b><span>${days ? `فقط ${num(days)} روزش رو نوشتی` : 'چیزی ازش ننوشتی. اشکالی هم نداره'}</span></div></div>`;
+  return `<div class="tile r big plain only"><div><b>هنوز اولشه</b><span>${num(need)} روز که بنویسی، ماهت رو برات تعریف می‌کنم</span></div><span class="dots" role="img" aria-label="${fa(days)} روز از ${fa(need)}">${Array.from({ length: need }, (_, i) => `<i class="${i < days ? 'on' : ''}"></i>`).join('')}</span></div>`;
 }
 
 /** How many months back the tiles look now. */
@@ -148,6 +155,9 @@ export function tilesPage(): { title: string; html: string; older: boolean; newe
       pat ? patternTile(pat) : '',
       f.shift ? shiftTile(f.shift) : '',
     ].filter(Boolean),
-    html = f.days < MONTH_RULES.minDays ? waitingTile(f.days, back > 0) : mostTile(f, beside.length) + beside.join('');
+    html =
+      f.days < MONTH_RULES.minDays
+        ? waitingTile(f.days, back > 0)
+        : mostTile(f, beside.length, back ? J_MONTHS[jm - 1] : 'این ماه') + beside.join('');
   return { title: `${J_MONTHS[jm - 1]}ِ تو`, html, older: back < first, newer: back > 0 };
 }

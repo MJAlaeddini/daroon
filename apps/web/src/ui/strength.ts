@@ -58,13 +58,22 @@ interface Drag {
 let rows: Row[] = [];
 let drag: Drag | null = null;
 
+/** What the smallest fill leaves for its words (see `measure`). */
+let room = 0;
 const levelAt = (i: number): Level => (S.draft.items.length ? S.draft.items[i]?.level : S.draft.level) ?? DEFAULT_LEVEL;
+
+/** The words have the room of the fill they stand on: the middle level is the longest to say, and has room for it. */
+function fitText(r: Row) {
+  const text = r.word.parentElement as HTMLElement;
+  text.style.setProperty('--text', `${Math.round(room + (r.span * r.at) / LAST)}px`);
+}
 
 function place(r: Row) {
   r.fill.style.transform = `translateX(${((1 - r.v) * r.span).toFixed(2)}px)`;
   const n = nearest(r.v);
   if (n === r.at) return;
   r.at = n;
+  fitText(r);
   const level = n + 1;
   if (!isLevel(level)) return;
   const item = S.draft.items[r.index];
@@ -126,17 +135,18 @@ function measure() {
   if (full <= 0) return;
   const texts = rows.map((r) => r.word.parentElement as HTMLElement);
   for (const r of rows) r.word.textContent = LEVEL_LABEL[5];
-  rows[0].el.parentElement!.style.removeProperty('--text');
+  for (const t of texts) t.style.removeProperty('--text');
   const wanted = Math.max(...texts.map((t) => t.offsetWidth)) + 16 + 40;
   for (const r of rows) r.word.textContent = LEVEL_LABEL[levelAt(r.index)];
   const least = Math.min(wanted, full * 0.62);
-  rows[0].el.parentElement!.style.setProperty('--text', `${least - 56}px`);
+  room = least - 56;
   for (const r of rows) {
     r.span = full - least;
     r.el.querySelectorAll<HTMLElement>('.s-dots i').forEach((dot, i) => {
       dot.style.left = `${r.span * (1 - i / LAST) + INSET + GRIP}px`;
     });
     place(r);
+    fitText(r);
   }
 }
 const resized = new ResizeObserver(measure);

@@ -37,11 +37,19 @@
     justify-self: center;
     width: min(100%, 72vh, 760px);
   }
-  .login .hero {
+  .login-say {
     grid-row: 3;
+    justify-items: start;
+    align-content: start;
+  }
+  .login-name {
+    justify-items: start;
+  }
+  .login-name .inp {
+    text-align: start;
+    padding-inline: 24px;
   }
   .login-acts {
-    grid-row: 4;
     width: 320px;
   }
 

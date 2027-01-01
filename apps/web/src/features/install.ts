@@ -40,13 +40,12 @@ const MENU =
 
 function installHTML(): string {
   const p = platform();
-  const top = `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>درون روی گوشیت</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>`;
-  const intro =
-    '<p class="fine">بذارش روی صفحه‌ی اصلی؛ مثل یه برنامه، تمام‌صفحه باز می‌شه و ردپاهات همون‌جا می‌مونن.</p>';
+  const top = `<div class="sheet-top"><h2 class="ed" tabindex="-1" data-autofocus>بیارش روی گوشیت</h2><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>`;
+  const intro = '<p class="fine">مثل بقیه‌ی برنامه‌هات با یه بار زدن باز می‌شه، و نوشته‌هات همون‌جا می‌مونن.</p>';
   const later = '<button class="quiet" data-act="closeSheet">فعلاً توی مرورگر ادامه می‌دم</button>';
   const steps = (items: string[]) => `<ol class="install-steps">${items.map((s) => `<li>${s}</li>`).join('')}</ol>`;
   let body: string;
-  if (deferred) body = `<button class="primary" data-act="installNow">نصب</button>${later}`;
+  if (deferred) body = `<button class="primary" data-act="installNow">نصبش کن</button>${later}`;
   else if (p === 'ios')
     body =
       steps([
@@ -58,7 +57,7 @@ function installHTML(): string {
     body = steps([`منوی مرورگر ${MENU} رو باز کن.`, '<b>Install app</b> یا <b>Add to Home screen</b> رو بزن.']) + later;
   else if (p === 'inapp')
     body = `<p class="fine">از این‌جا نمی‌شه نصبش کرد. این صفحه رو توی Safari یا Chrome باز کن؛ معمولاً از منوی ${MENU} گزینه‌ی «باز کردن در مرورگر» هست.</p>${later}`;
-  else body = `<p class="fine">روی کامپیوتر، همین نسخه‌ی وب رو استفاده کن.</p>${later}`;
+  else body = `<p class="fine">روی کامپیوتر، همین‌جا توی مرورگر خوبه.</p>${later}`;
   return `${top}<div class="sheet-scroll set auth install">${intro}${body}</div>`;
 }
 
@@ -75,7 +74,7 @@ export async function installNow() {
   await ev.prompt();
   const { outcome } = await ev.userChoice;
   closeSheet();
-  if (outcome === 'dismissed') toast('باشه؛ هر وقت خواستی از صفحه‌ی حساب نصبش کن.');
+  if (outcome === 'dismissed') toast('باشه. هر وقت خواستی، از صفحه‌ی حساب نصبش کن.');
 }
 
 /** Listens for the browser's install offer and, on a phone's first visit, opens the sheet once. */
@@ -91,7 +90,7 @@ export function setupInstall(opts: { auto: boolean }) {
   window.addEventListener('appinstalled', () => {
     deferred = null;
     if (S.sheet === 'install') closeSheet();
-    toast('درون روی صفحه‌ی اصلی گوشیت نشست.');
+    toast('اومدم روی صفحه‌ی گوشیت.');
   });
   if (!opts.auto || installed() || DB.settings.installOffered || platform() === 'desktop') return;
   // after the first screen has arrived, and only if nothing else is open; Chrome's offer usually lands by then

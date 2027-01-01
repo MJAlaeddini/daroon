@@ -1,4 +1,4 @@
-import { WD_S, keyAdd, labelOf, todayKey, weekStart } from '@daroon/shared';
+import { WD_S, keyAdd, sayFeelings, todayKey, weekStart } from '@daroon/shared';
 import { $, esc, lerp } from '../core/util';
 import { daySpec } from '../domain/specs';
 import { habit, reduced } from '../sculpture/engine';
@@ -6,6 +6,7 @@ import { BLANK, TR, drawLater, renderTraceNow, traceImg, traceKey } from '../scu
 import { grow, stageEl } from '../stage/stage';
 import { S } from '../state/app';
 import { dayList } from '../state/store';
+import { wordVars } from '../views/explore';
 import { solo } from './duo';
 import { haptic } from './haptics';
 
@@ -34,15 +35,17 @@ export function showDone(entry, shot: string | null, from?) {
       <span class="wk-tr" ${isT ? 'id="doneSlot"' : ''}>${isT ? `<span class="wk-empty"></span><img class="tr" alt="" data-hold data-tk="${key}" src="${TR.get(key) || BLANK}" style="opacity:0">` : list.length ? traceImg(daySpec(k)) : '<span class="wk-empty"></span>'}</span></div>`;
     })
     .join('');
-  const words = entry.emotions.length ? entry.emotions.map((x) => esc(labelOf(x.key))).join('، ') : 'حالی بی‌نام';
+  const words = entry.emotions.length
+    ? `${entry.day === tk ? 'امروز ' : ''}${sayFeelings(entry.emotions, (w, k) => `<b class="fw" style="${wordVars(k)}">${esc(w)}</b>`)}.`
+    : 'اسم هم نمی‌خواد.';
   const el = document.createElement('div');
   el.className = 'done';
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-modal', 'true');
-  el.setAttribute('aria-label', 'ردپا ثبت شد');
-  el.innerHTML = `<div class="done-in"><div class="done-art" id="doneArt"></div><p class="done-k">ثبت شد</p><h2 class="done-t" tabindex="-1">${words}</h2>
+  el.setAttribute('aria-label', 'ثبت شد');
+  el.innerHTML = `<div class="done-in"><div class="done-art" id="doneArt"></div><h2 class="done-t" tabindex="-1">${entry.emotions.length ? 'خوب شد گفتی.' : 'خوب شد سر زدی.'}</h2><p class="done-k">${words}</p>
     <div class="done-week" aria-label="این هفته">${cells}</div>
-    <div class="done-acts">${solo({ label: 'تمام', act: 'doneClose' })}</div></div>`;
+    <div class="done-acts">${solo({ label: 'تا بعد', act: 'doneClose' })}</div></div>`;
   document.body.appendChild(el);
   S.done = el;
   stageEl.style.visibility = 'hidden';
