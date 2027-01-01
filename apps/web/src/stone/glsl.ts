@@ -49,13 +49,19 @@ out vec4 outColor;
 
 const float TAU = 6.28318530718;
 
-vec4 art(int i, vec2 uv) {
+vec4 painting(int i, vec2 uv) {
   if (i == 0) return texture(uT0, uv);
   if (i == 1) return texture(uT1, uv);
   if (i == 2) return texture(uT2, uv);
   if (i == 3) return texture(uT3, uv);
   if (i == 4) return texture(uT4, uv);
   return texture(uT5, uv);
+}
+/* the art at a place of its square (-1..1, y up): past its edge there is nothing, not the edge's last specks drawn on and
+   on as faint lines */
+vec4 art(int i, vec2 at) {
+  vec2 d = abs(at);
+  return painting(i, vec2(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5)) * (1.0 - smoothstep(0.9, 1.0, pow(pow(d.x, 8.0) + pow(d.y, 8.0), 0.125)));
 }
 float outline(int i, float a) {
   return texture(uOutline, vec2(a / TAU, (uA[i].w + 0.5) / uRows)).r;
@@ -111,8 +117,7 @@ vec4 part(int j, vec2 p) {
   q = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
   q += m.x * vec2(sin(m.y + q.y * 9.0), cos(1.3 * m.y + q.x * 9.0));
   vec2 src = uB[i].xy + q;
-  if (max(abs(src.x), abs(src.y)) > 1.0) return vec4(0.0);
-  return art(i, vec2(src.x * 0.5 + 0.5, 0.5 - src.y * 0.5)) * (1.0 + m.w * pow(1.0 - min(length(q), 1.0), 1.5));
+  return art(i, src) * (1.0 + m.w * pow(1.0 - min(length(q), 1.0), 1.5));
 }
 
 void main() {
@@ -161,7 +166,7 @@ void main() {
     float g = wt(i, v) * (exp(-pow((rb - uA[i].y) / 0.3, 2.0)) + 1e-5);
     float phi = th - uA[i].z;
     vec2 src = uB[i].xy + vec2(cos(phi), sin(phi)) * rho * outline(i, phi);
-    vec4 c = art(i, vec2(src.x * 0.5 + 0.5, 0.5 - src.y * 0.5));
+    vec4 c = art(i, src);
     c.rgb = mix(c.rgb, vec3(dot(c.rgb, vec3(0.3, 0.45, 0.25))), uB[i].z);
     sum += g * c;
     msum += g;

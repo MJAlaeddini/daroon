@@ -528,6 +528,36 @@ test.describe('swiping', () => {
     expect(await page.evaluate('__daroon.S.view')).toBe('today');
     expect(await touch()).toBeNull();
 
+    // nothing but the stone is seen: no box of the phone's own over it, and nothing drawn at the edge of its canvas
+    expect(
+      await page.$eval('.t-hold', (e) => getComputedStyle(e).getPropertyValue('-webkit-tap-highlight-color')),
+    ).toBe('rgba(0, 0, 0, 0)');
+    for (const key of ['سردرگمی', 'خوشحالی', 'اشتیاق']) {
+      await page.evaluate((k) => (window as any).__daroon.engine.setSpec({ items: [{ key: k }] }), key);
+      await settle(page, 1600);
+      await finger('touchStart');
+      for (let i = 1; i <= 8; i++) await finger('touchMove', 20 * i, 2 * i);
+      await settle(page, 300);
+      const edge = await page.evaluate(async () => {
+        const im = new Image();
+        im.src = (window as any).__daroon.snapshot();
+        await im.decode();
+        const c = Object.assign(document.createElement('canvas'), { width: im.width, height: im.height }),
+          x = c.getContext('2d')!;
+        x.drawImage(im, 0, 0);
+        const sides = [
+          [0, 0, im.width, 2],
+          [0, im.height - 2, im.width, 2],
+          [0, 0, 2, im.height],
+          [im.width - 2, 0, 2, im.height],
+        ] as const;
+        return Math.max(...sides.flatMap(([l, t, w, h]) => [...x.getImageData(l, t, w, h).data]));
+      });
+      expect(edge, key).toBe(0);
+      await finger('touchEnd');
+      await back();
+    }
+
     // with calm motion it only dims under the finger
     await page.evaluate("__daroon.DB.settings.motion = 'calm'; document.documentElement.dataset.motion = 'reduced'");
     await finger('touchStart');

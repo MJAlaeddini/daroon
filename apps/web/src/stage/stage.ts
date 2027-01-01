@@ -99,11 +99,12 @@ export function drawnRect() {
   const r = Stage.rect;
   return r ? { ...r, x: r.x + Stage.ox * r.w, y: r.y + Stage.oy * r.h } : null;
 }
-/** The stone's own space on the screen: where its middle is, and how many px its unit takes (stone/give.ts). */
-export function stoneSpace(): { x: number; y: number; unit: number } | null {
+/** The stone's own space on the screen: where its middle is, and how many px its unit takes (stone/give.ts),
+    and how many of them its canvas reaches. */
+export function stoneSpace(): { x: number; y: number; unit: number; edge: number } | null {
   const r = drawnRect();
   if (!r || !Stage.zoom) return null;
-  return { x: r.x + r.w / 2, y: r.y + r.h / 2, unit: (Math.min(r.w, r.h) / 2) * Stage.zoom };
+  return { x: r.x + r.w / 2, y: r.y + r.h / 2, unit: (Math.min(r.w, r.h) / 2) * Stage.zoom, edge: 1 / Stage.zoom };
 }
 export const Stage: any = {
   anchor: null,
