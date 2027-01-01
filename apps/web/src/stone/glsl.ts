@@ -110,7 +110,6 @@ vec4 part(int j, vec2 p) {
   float cs = cos(m.z), sn = sin(m.z);
   q = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
   q += m.x * vec2(sin(m.y + q.y * 9.0), cos(1.3 * m.y + q.x * 9.0));
-  float th = atan(q.y, q.x);
   vec2 src = uB[i].xy + q;
   if (max(abs(src.x), abs(src.y)) > 1.0) return vec4(0.0);
   return art(i, vec2(src.x * 0.5 + 0.5, 0.5 - src.y * 0.5)) * (1.0 + m.w * pow(1.0 - min(length(q), 1.0), 1.5));
