@@ -1470,7 +1470,7 @@ test('the light behind the stone comes and changes slowly, without a jump', asyn
       next = ['آرامش', 'خشم', 'خشم'],
       t0 = performance.now();
     while (performance.now() - t0 < 30000) {
-      for (const el of document.querySelectorAll('.aura-in')) if (!lights.includes(el)) lights.push(el);
+      document.querySelectorAll('.aura-in').forEach((el) => lights.includes(el) || lights.push(el));
       const bright = lights.map((el) => (el.isConnected ? +getComputedStyle(el).opacity : 0));
       out.push([document.timeline.currentTime as number, bright]);
       const touched = 3 - next.length;
