@@ -214,12 +214,15 @@ textarea {
   font: inherit;
   color: inherit;
 }
+/* every press has its own answer (ui/press.ts, ui/hold.ts); the phone's tinted box over what was touched is not one */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
 button {
   background: none;
   border: 0;
   padding: 0;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   text-align: inherit;
 }
 :focus-visible {
@@ -825,6 +828,11 @@ body[data-flow='1'] #views {
     min(88vw, 400px)
   );
   aspect-ratio: 1;
+}
+/* holding the stone never selects the words around it */
+.t-grid {
+  -webkit-user-select: none;
+  user-select: none;
 }
 /* what takes the finger over the stone (ui/hold.ts) */
 .t-hold {
@@ -3580,7 +3588,6 @@ body[data-view='guide'] #views {
 }
 .ent-card[data-act] {
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 /* while its sheet is open, the card's mark has gone up into it */
 .ent-mark .tr {
