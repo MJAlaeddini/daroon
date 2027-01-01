@@ -24,7 +24,7 @@ export function guideBody() {
   if (g.step === 'q1') return `<h1 class="q" tabindex="-1" data-autofocus>${Q1.q}</h1>${stones(Q1.opts, 'answer')}`;
   if (g.step === 'q2') {
     const b = Q2[g.q1];
-    return `<h1 class="q" tabindex="-1" data-autofocus>${b.q}</h1>${g.q1 === 'body' ? '<p class="q-sub">فقط چیزیه که تنت حس می‌کنه؛ قرار نیست ازش نتیجه‌ای بگیریم.</p>' : ''}${stones(b.opts, 'answer')}`;
+    return `<h1 class="q" tabindex="-1" data-autofocus>${b.q}</h1>${g.q1 === 'body' ? '<p class="q-sub">فقط بگو تنت چی حس می‌کنه. نتیجه‌ای ازش نمی‌گیرم.</p>' : ''}${stones(b.opts, 'answer')}`;
   }
   if (g.step === 'sug') {
     const o = Q2[g.q1].opts.find((x) => x.id === g.q2),
@@ -37,12 +37,12 @@ export function guideBody() {
       })
       .join('');
     const n = S.draft.items.length;
-    return `<h1 class="q" tabindex="-1" data-autofocus>${body ? 'همین که تنت چی حس می‌کنه، کافیه.' : 'شاید یکی از این‌ها؟'}</h1>
-      ${body ? '<p class="q-sub">اگه خواستی، چند کلمه هم هست که شاید کنارش بشینه.</p>' : ''}
+    return `<h1 class="q" tabindex="-1" data-autofocus>${body ? 'همین که گفتی تنت چی حس می‌کنه، کافیه.' : 'شاید یکی از اینا باشه؟'}</h1>
+      ${body ? '<p class="q-sub">اگه خواستی، شاید یکی از اینا هم بهش بخوره.</p>' : ''}
       <div class="sugs" role="group" aria-label="کلمه‌های پیشنهادی">${sugs}</div>
       ${
         S.draft.items.filter((i) => !o.sug.includes(i.key)).length
-          ? `<p class="fine">کلمه‌های دیگه‌ات: ${S.draft.items
+          ? `<p class="fine">اینا رو هم گفتی: ${S.draft.items
               .filter((i) => !o.sug.includes(i.key))
               .map((i) => esc(labelOf(i.key)))
               .join('، ')}</p>`
@@ -50,10 +50,10 @@ export function guideBody() {
       }
       <div class="acts">${duo({ label: 'هیچ‌کدوم', act: 'noneFit' }, { label: 'بعدی', act: 'toReflect', attrs: n || body ? '' : 'disabled' })}</div>`;
   }
-  return `<h1 class="q" tabindex="-1" data-autofocus>اشکالی نداره که هنوز اسمی نداره.</h1>
-    <p class="q-sub">یه حال بی‌نام هم ارزش ثبت شدن داره. هر وقت خواستی، می‌شه دوباره سراغش اومد.</p>
-    <ol class="stones"><li style="--i:0"><button class="stone em" data-act="saveUnnamed"><span class="dot"></span><span>همین حال بی‌نام رو ثبت کنم</span></button></li>
-      <li style="--i:1"><button class="stone" data-act="writeUnnamed"><span class="dot"></span><span>یه جمله درباره‌ش بنویسم</span></button></li>
-      <li style="--i:2"><button class="stone" data-act="toExplore"><span class="dot"></span><span>بین همه‌ی کلمه‌ها بگردم</span></button></li></ol>
-    <div class="acts">${duo({ label: 'الان نه؛ بیرون برو', act: 'exitFlow' })}</div>`;
+  return `<h1 class="q" tabindex="-1" data-autofocus>اسم نداره؟ خب نداشته باشه.</h1>
+    <p class="q-sub">همین‌جوری هم می‌شه نگهش داشت. هر وقت اسمش یادت اومد، بیا عوضش کن.</p>
+    <ol class="stones"><li style="--i:0"><button class="stone em" data-act="saveUnnamed"><span class="dot"></span><span>همین‌جوری نگهش دار</span></button></li>
+      <li style="--i:1"><button class="stone" data-act="writeUnnamed"><span class="dot"></span><span>یه جمله ازش بنویسم</span></button></li>
+      <li style="--i:2"><button class="stone" data-act="toExplore"><span class="dot"></span><span>بذار همه‌ی کلمه‌ها رو ببینم</span></button></li></ol>
+    <div class="acts">${duo({ label: 'الان نه، بعداً', act: 'exitFlow' })}</div>`;
 }

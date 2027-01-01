@@ -566,9 +566,27 @@ body[data-flow='1'] #views {
   line-height: 1.9;
 }
 /* what today has held so far: each feeling in its own colour */
-.t-felt b {
+/* the day as they told it, each feeling in its own colour; then the question about now */
+.t-said {
+  margin: 0;
+  font-family: var(--f-ed);
+  font-size: var(--t-6);
   font-weight: 650;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.t-said b,
+.done-k b {
+  font-weight: inherit;
   color: color-mix(in oklab, var(--wc) 74%, var(--ink));
+}
+.t-said:focus {
+  outline: none;
+}
+.t-ask {
+  margin: 0;
+  font-size: var(--t-4);
+  color: var(--ink-2);
 }
 .eyebrow {
   font-size: var(--t-2);
@@ -974,11 +992,13 @@ body[data-flow='1'] #views {
   margin-bottom: 12px;
 }
 .done-k {
-  margin: 0;
-  font-size: var(--t-2);
-  font-weight: 650;
-  color: var(--ink-3);
-  animation: rise 0.6s 0.4s var(--ease) both;
+  margin: 8px 0 0;
+  font-size: var(--t-4);
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--ink-2);
+  text-wrap: balance;
+  animation: rise 0.6s 0.6s var(--ease) both;
 }
 .done-t {
   margin: 0;
@@ -4683,6 +4703,56 @@ body[data-view='login'] .topbar {
   gap: 12px;
   width: min(100%, 264px);
   margin-top: 24px;
+}
+/* the welcome and, in its place, «دوست داری چی صدات کنم؟»: the same height, so the stone doesn't move */
+.login-say {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  width: 100%;
+  min-height: 212px;
+}
+.login-say.out {
+  opacity: 0;
+  translate: 0 -8px;
+  transition:
+    opacity 0.16s var(--ease-in),
+    translate 0.16s var(--ease-in);
+}
+.login-say.swap > * {
+  animation: rise 0.3s var(--ease) both;
+}
+.login-name {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(100%, 320px);
+}
+.login-name .ed {
+  margin: 0;
+  white-space: nowrap;
+  font-size: var(--t-6);
+  line-height: 1.4;
+}
+.login-name .inp {
+  width: 100%;
+  min-height: 56px;
+  text-align: center;
+  border-radius: 999px;
+}
+.login-name .fine {
+  margin: 0;
+}
+.login-name .duo {
+  margin-top: 4px;
+}
+/* over the keyboard the stone steps back and the question keeps its buttons in sight */
+.kb-up .login {
+  min-height: calc(100dvh - var(--kb, 0px) - 8px);
+  padding-block: 12px 8px;
+}
+.kb-up .login-stage {
+  width: min(84vw, 20dvh);
 }
 /* two ways in, one shape: the second is only an outline of the first */
 .login-acts > * {

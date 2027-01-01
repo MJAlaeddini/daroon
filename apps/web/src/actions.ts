@@ -1,9 +1,10 @@
 import { isSignedIn } from './features/sync';
-import { MAX_SCENES, fa, jOfKey, keyAdd, keyOfJ, todayKey, weekStart } from '@daroon/shared';
+import { MAX_SCENES, jOfKey, keyAdd, keyOfJ, todayKey, weekStart } from '@daroon/shared';
 import { $, $$ } from './core/util';
 import { Q2, ctxFor } from './domain/guide';
 import { lex } from './domain/lexicon';
 import {
+  callMe,
   deleteAccount,
   loginStep,
   offerKeep,
@@ -20,6 +21,8 @@ import { angleToward, engine, pickAnchor, flyToAnchor } from './stage/stage';
 import { S, isWide, newDraft, syncEngine } from './state/app';
 import { DB, persist, reindex } from './state/store';
 import { installNow, openInstall } from './features/install';
+import { calledName } from './features/name';
+import { askName } from './views/login';
 import { selectDay } from './ui/day-select';
 import { closeDone } from './ui/done';
 import { back, go, hintPath, refreshArchive, refreshExplore, refreshStone, renderView } from './ui/render';
@@ -122,7 +125,7 @@ export const ACT = {
       return;
     }
     if (d.items.length >= 3) {
-      toast('سه کلمه انتخاب کردی. برای کلمه‌ی تازه، یکی رو بردار.');
+      toast('سه تا شد. یکی رو بردار تا جا باز شه.');
       el.classList.remove('pulse');
       void el.offsetWidth;
       el.classList.add('pulse');
@@ -258,7 +261,7 @@ export const ACT = {
       engine.rippleAt(angleToward(el), k, false);
     } else {
       if (d.items.length >= 3) {
-        toast('سه کلمه انتخاب کردی. برای کلمه‌ی تازه، یکی رو بردار.');
+        toast('سه تا شد. یکی رو بردار تا جا باز شه.');
         return;
       }
       d.items.push(itemFor(k));
@@ -328,9 +331,9 @@ export const ACT = {
     persist();
     const row = el.closest('.ins');
     row?.querySelectorAll('[data-act="verdict"]').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
-    if (el.dataset.v !== 'no') return toast('ممنون؛ ثبت شد.');
+    if (el.dataset.v !== 'no') return toast('ممنون که گفتی.');
     // «نه»: the sheet closes, and the page goes on without that tile
-    toast('باشه؛ دیگه نشونش نمی‌دیم.');
+    toast('باشه، دیگه نشونش نمی‌دم.');
     closeSheet();
     renderView({ quiet: true });
   },
@@ -404,7 +407,7 @@ export const ACT = {
       armDiscard(true);
       return;
     }
-    exitFlow('چیزی ثبت نشد.');
+    exitFlow('باشه، چیزی نگه نداشتم.');
   },
   quickTheme() {
     DB.settings.direction = isDark() ? 'light' : 'night';
@@ -448,7 +451,7 @@ export const ACT = {
     reindex();
     refreshSettings();
     renderView({ quiet: true });
-    toast(n ? `${fa(n)} ردپای خودت پاک شد.` : 'ردپایی از خودت نبود.');
+    toast(n ? 'هر چی نوشته بودی پاک شد.' : 'چیزی ننوشته بودی.');
   },
   mode(el) {
     S.arch.mode = el.dataset.m;
@@ -607,7 +610,7 @@ export const ACT = {
     closeDone(() => {
       window.scrollTo(0, 0);
       requestAnimationFrame(pickAnchor);
-      /* once the stone has come home, and only the first time: «نگهش داریم؟» */
+      /* once the stone has come home, and only the first time: «اگه گوشیت عوض شد چی؟» */
       setTimeout(() => S.view === 'today' && !S.sheet && offerKeep(), 900);
     });
   },
@@ -674,6 +677,29 @@ export const ACT = {
   },
   installNow() {
     installNow();
+  },
+  /* «دوست داری چی صدات کنم؟» takes the place of the welcome; someone who has said it before goes straight in */
+  loginStart() {
+    const box = $('#loginSay');
+    if (!box || calledName()) return ACT.loginSkip();
+    // a second tap while the welcome is leaving
+    if (box.classList.contains('out')) return;
+    const show = () => {
+      if (!box.isConnected) return;
+      box.innerHTML = askName();
+      box.classList.remove('out');
+      box.classList.add('swap');
+      $('#callMe')?.focus({ preventScroll: true });
+    };
+    if (reduced()) return show();
+    box.classList.add('out');
+    setTimeout(show, 170);
+  },
+  callMe() {
+    const name = ($('#callMe')?.value ?? '').trim();
+    if (!name) return;
+    callMe(name);
+    ACT.loginSkip();
   },
   loginSkip() {
     DB.loginDone = true;
@@ -808,7 +834,7 @@ function toggleEntActs(b) {
   box.querySelector('.ent-acts .tool')?.focus({ preventScroll: true });
 }
 
-/* delete in place: the trash icon opens into a «حذف؟» pill; a second tap deletes, anything else closes it */
+/* delete in place: the trash icon opens into a «پاک شه؟» pill; a second tap deletes, anything else closes it */
 let disarmTimer: ReturnType<typeof setTimeout> | undefined;
 function disarmDelete(b) {
   clearTimeout(disarmTimer);
@@ -824,7 +850,7 @@ function armDelete(b) {
   b.dataset.label = b.getAttribute('aria-label');
   b.classList.add('arm');
   b.dataset.act = 'delYes';
-  b.setAttribute('aria-label', 'برای حذف، دوباره بزن');
+  b.setAttribute('aria-label', 'پاکش کنم؟ دوباره بزن');
   b.closest('.ent-tools')?.classList.add('arming');
   b._away = (ev) => {
     if (!b.contains(ev.target)) disarmDelete(b);
@@ -841,7 +867,7 @@ function deleteEntry(e) {
   persist();
   reindex();
   refreshArchive();
-  toast('ردپا حذف شد.', {
+  toast('پاک شد.', {
     label: 'برگردون',
     fn: () => {
       if (!S.lastDel) return;

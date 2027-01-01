@@ -6,6 +6,7 @@ import {
   keyAdd,
   labelOf,
   quoteOf,
+  saysFeeling,
   tellWeek,
   todayKey,
   wdIndex,
@@ -16,6 +17,7 @@ import {
 } from '@daroon/shared';
 import { api } from '../net/api';
 import { isSignedIn } from './sync';
+import { hey } from './name';
 import { clamp, esc } from '../core/util';
 import { aggregate, daySpec, entrySpec } from '../domain/specs';
 import { isDark, reduced } from '../sculpture/engine';
@@ -57,7 +59,12 @@ export const canTell = (ws: string): boolean => listOf(ws).length > 1;
 /** A week's story: the written one if there is one, else told from its entries. */
 export function taleOf(ws: string): Tale {
   const st = writtenOf(ws);
-  if (!st) return { week: ws, written: false, ...tellWeek(listOf(ws)) };
+  if (!st) {
+    const t = tellWeek(listOf(ws)),
+      [first, ...rest] = t.pages;
+    // the story is told to them by name, once, as it begins
+    return { week: ws, written: false, title: t.title, pages: [{ ...first, text: hey(first.text) }, ...rest] };
+  }
   const n = st.pages.length,
     pages: WeekPage[] = st.pages.map((p: { key: string | null; text: string }, i: number) => ({
       kind: i === n - 1 && n > 1 ? 'end' : 'page',
@@ -100,7 +107,7 @@ export const weekStone = (ws: string): string => stone(weekSpec(ws), 'small', 36
 function coloured(text: string, ws: string): string {
   const keys: string[] = listOf(ws).flatMap((e: any) => e.emotions.map((x: any) => x.key));
   return esc(text).replace(/«([^»]{1,40})»/g, (all, w: string) => {
-    const k = keys.find((x) => esc(labelOf(x)) === w);
+    const k = keys.find((x) => saysFeeling(w, x) || esc(labelOf(x)) === w);
     return k ? `<b class="fw" style="${wordVars(k)}">${w}</b>` : all;
   });
 }
@@ -127,16 +134,16 @@ function cover(t: Tale): string {
     .join('');
   return `<div class="st-road" role="img" aria-label="سنگ‌های هفت روز هفته، از شنبه تا جمعه">
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="${ROAD_PATH}"/></svg>${days}</div>
-    <div class="st-txt"><p class="st-k">${weekRange(t.week)}</p><h2 class="st-h" tabindex="-1">${esc(t.title)}</h2><p class="st-note">برای ورق زدن، لمس کن.</p></div>`;
+    <div class="st-txt"><p class="st-k">${weekRange(t.week)}</p><h2 class="st-h" tabindex="-1">${esc(t.title)}</h2><p class="st-note">بزن تا ورق بخوره.</p></div>`;
 }
 function pageHTML(t: Tale, p: WeekPage): string {
   const e = p.entry ? listOf(t.week).find((x: any) => x.id === p.entry) : null;
   if (p.kind === 'end')
     return `<div class="st-art-box">${stone(weekSpec(t.week))}</div>
-      <div class="st-txt st-end"><p class="st-k">این، سنگ هفته‌ات شد</p><p class="st-ask" tabindex="-1">${coloured(p.text, t.week)}</p>
+      <div class="st-txt st-end"><p class="st-k">این شد سنگ هفته‌ات</p><p class="st-ask" tabindex="-1">${coloured(p.text, t.week)}</p>
         <input class="st-line" id="stLine" maxlength="200" enterkeyhint="done" autocomplete="off" aria-label="یه خط برای خودت" placeholder="یه خط برای خودت بنویس" value="${esc(own(t.week).line ?? '')}">
-        <p class="st-note">فقط روی همین دستگاه می‌مونه.</p>
-        <button class="primary" data-act="storyKeep">بذار توی قفسه</button>
+        <p class="st-note">پیش خودت می‌مونه، روی همین دستگاه.</p>
+        <button class="primary" data-act="storyKeep">بذارش توی قفسه</button>
         ${t.written ? '<button class="quiet" data-act="storyRegen">یه جور دیگه بنویس</button>' : ''}</div>`;
   const last = p.days[p.days.length - 1],
     spec = e
@@ -174,14 +181,14 @@ function openShell(): HTMLElement {
 }
 export async function weekStory(ws: string, regen = false) {
   if (!canTell(ws)) {
-    toast('برای داستان این هفته، دست‌کم دو ردپا لازمه.');
+    toast('یه بار دیگه که بنویسی، داستان این هفته رو می‌گم.');
     return;
   }
   if (DB.storyWriter && isSignedIn() && (regen || !writtenOf(ws))) {
     const el = openShell();
     el.querySelector('.st-body')!.innerHTML =
       `<div class="st-page loading"><div class="st-art-box">${stone(weekSpec(ws), 'breathe')}</div>
-      <div class="st-txt"><p class="st-k">${weekRange(ws)}</p><p class="st-text" role="status">دارم هفته‌ات رو مرور می‌کنم…</p><p class="st-note">فقط ردپاها و یادداشت‌های همین هفته خونده می‌شه.</p></div></div>`;
+      <div class="st-txt"><p class="st-k">${weekRange(ws)}</p><p class="st-text" role="status">دارم هفته‌ات رو می‌خونم…</p><p class="st-note">فقط نوشته‌های همین هفته رو.</p></div></div>`;
     el.querySelector<HTMLElement>('.st-x')!.focus();
     const mine = await write(ws, el);
     if (!mine) return;
@@ -296,10 +303,10 @@ function keepLine() {
   const f = S.story?.el.querySelector('#stLine') as HTMLInputElement | null;
   if (f && f.value.trim() !== (own(S.story.st.week).line ?? '')) setOwn(S.story.st.week, { line: f.value.trim() });
 }
-/** «بذار توی قفسه»: the story closes; away from the shelf, a line says where it went. */
+/** «بذارش توی قفسه»: the story closes; away from the shelf, a line says where it went. */
 export function keepStory() {
   closeStory();
-  if (S.view !== 'patterns') toast('رفت توی قفسه‌ی هفته‌ها، توی «الگوها».');
+  if (S.view !== 'patterns') toast('گذاشتمش توی قفسه. توی «الگوها» پیداش می‌کنی.');
 }
 export function closeStory(instant = false) {
   const s = S.story;

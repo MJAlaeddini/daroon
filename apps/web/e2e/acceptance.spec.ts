@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { layout, open, settle, watch } from './helpers';
+import { enter, layout, open, settle, watch } from './helpers';
 
 const SIZES = [
   { name: 'phone', width: 390, height: 844, scheme: 'light' as const },
@@ -45,7 +45,9 @@ for (const size of SIZES) {
       };
 
       await check('login');
-      await move('login→today', () => page.click('[data-act=loginSkip]'));
+      await move('login→name', () => page.click('[data-act=loginStart]'));
+      await check('name');
+      await move('name→today', () => page.click('[data-act=loginSkip]'));
       await check('today');
       await move('today→explore', () => page.click('[data-act=startA]'));
       await page.click('.word[data-key="امید"]');
@@ -87,7 +89,7 @@ test.describe('reduced motion', () => {
   test.use({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
   test('moves without flights, long animations or overlapping pages', async ({ page }) => {
     await open(page);
-    await page.click('[data-act=loginSkip]');
+    await enter(page);
     await settle(page, 900);
     // the pointer is moved off afterwards: left where it clicked, it would rest on a word of the ring and its
     // hover fade (motion the test started, not the app) could still be running when we look
@@ -122,7 +124,7 @@ test.describe('keyboard', () => {
   test.use({ viewport: { width: 1440, height: 900 } });
   test('every stop on today shows a visible focus ring', async ({ page }) => {
     await open(page);
-    await page.click('[data-act=loginSkip]');
+    await enter(page);
     await settle(page, 1200);
     // Focus rings are what this checks. The sculpture is drawn in software on CI runners (a few hundred ms a draw, and
     // focusing a path or a day sets it moving), so every Tab would wait behind draws; 18 of them outran the timeout.

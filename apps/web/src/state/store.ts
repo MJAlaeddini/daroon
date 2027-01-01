@@ -11,7 +11,9 @@ export let DB: any = {
   weeks: {},
   account: null,
   loginDone: false,
-  /** the «نگهش داریم؟» sheet has been offered once (features/account.ts) */
+  /** what to call the person, asked on the way in; it stays here unless they make an account (features/account.ts) */
+  callMe: '',
+  /** the «اگه گوشیت عوض شد چی؟» sheet has been offered once (features/account.ts) */
   keepAsked: false,
   /* night is the default look; `nightDefault` marks that a stored «auto» from before was moved to it once */
   settings: { direction: 'night', motion: 'system' },
@@ -64,7 +66,7 @@ export function persist(opts: { quiet?: boolean } = {}) {
   } catch (e) {
     if (storageOK) {
       storageOK = false;
-      setTimeout(() => toast('این مرورگر اجازه‌ی ذخیره نمی‌ده؛ ردپاها فقط تا بستن صفحه می‌مونن.'), 900);
+      setTimeout(() => toast('این مرورگر نمی‌ذاره چیزی نگه دارم. صفحه رو که ببندی، نوشته‌هات می‌رن.'), 900);
     }
   }
   if (!opts.quiet) persistListeners.forEach((fn) => fn());

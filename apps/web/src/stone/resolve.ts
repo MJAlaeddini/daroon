@@ -107,7 +107,7 @@ export function allSelections(): EmotionId[][] {
 
 /** «سنگ ترکیبی: غم، خشم، امید» — the stone described in words, so nothing depends on colour alone. */
 export function describe(ids: EmotionId[]): string {
-  if (!ids.length) return 'سنگ آرام، هنوز بی‌نام';
+  if (!ids.length) return 'سنگ آرام، هنوز بی‌اسم';
   const names = ids.map((id) => EMOTIONS[id].label).join('، ');
   return ids.length === 1 ? `سنگ ${names}` : `سنگ ترکیبی: ${names}`;
 }

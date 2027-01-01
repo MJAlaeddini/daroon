@@ -7,6 +7,7 @@ import { WD, wdIndex, weekRange } from './jalali';
 import { SCENES, SCENE_WHEN, isScene, type SceneId } from './insights';
 import { familyOf, labelOf } from './lexicon';
 import { LEVEL_LABEL, isLevel, type Level } from './meaning';
+import { partOfDay, sayAlso, sayFeelings, sayOne, type Dress } from './say';
 
 export interface StoryEntry {
   day: string;
@@ -49,7 +50,10 @@ export function storyPrompt(ws: string, list: StoryEntry[], allowed: string[]): 
 - فارسیِ خودمونی، روان و گرم؛ مثل یه دوست دقیق و مهربون. کاربر رو «تو» خطاب کن. شکسته‌نویسی طبیعی خوبه («می‌شه»، «داشتی»، «اومد»).
 - فقط از چیزهایی بگو که در داده‌ها هست. چیزی نساز و اغراق نکن.
 - هیچ تشخیص، برچسب روان‌شناختی، اصطلاح بالینی یا توصیه‌ی درمانی نده. نصیحت و قضاوت نکن.
-- احساس‌ها رو با همون کلمه‌هایی که کاربر انتخاب کرده بیار. حال‌های بی‌نام رو هم محترم بشمار.
+- جمله‌ی کامل بگو، نه برچسب؛ و حال رو با فعل بگو: «شنبه نگران بودی، یکشنبه آروم‌تر»، نه «شنبه: نگرانی» یا «آرامش داشتی».
+- ترتیب جمله مثل حرف زدن باشه («رفتی پیش دوستات»)، نه مثل متن اداری یا ترجمه.
+- بین دو تا چیز رابطه‌ی علت و معلولی نساز؛ فقط بگو چی با چی یا بعد از چی اومد.
+- از همون احساس‌هایی بگو که کاربر انتخاب کرده. حال‌های بی‌نام رو هم محترم بشمار.
 - از یادداشت‌ها فقط کوتاه و با احتیاط یاد کن و جمله‌ی کامل یادداشت رو نقل نکن.
 - از آمار خشک پرهیز کن؛ عدد فقط وقتی که به روایت کمک کنه.
 - ۴ تا ۶ صفحه. هر صفحه حداکثر ۲۰۰ نویسه و حداکثر سه جمله‌ی کوتاه.
@@ -130,16 +134,14 @@ const AT: Record<SceneId, string> = {
 const LIGHT = new Set(['آرامش', 'امید', 'خوشحالی', 'اشتیاق', 'صمیمیت']);
 const fam = (k: string): string => familyOf(k) ?? k;
 const wd = (day: string): string => WD[wdIndex(day)];
-const q = (k: string): string => `«${labelOf(k)}»`;
+/** A feeling's word stands in «»: the page that shows the story gives it its colour instead. */
+const q: Dress = (w) => `«${w}»`;
+const was = (k: string): string => sayOne({ key: k }, q);
 const and = (l: string[]): string =>
   l.length < 2 ? (l[0] ?? '') : `${l.slice(0, -1).join('، ')} و ${l[l.length - 1]}`;
 const uniq = <T>(l: T[]): T[] => [...new Set(l)];
 const keysOf = (l: WeekEntry[]): string[] => l.flatMap((e) => uniq(e.emotions.map((x) => x.key)));
 
-function partOfDay(time: string): string {
-  const h = +time.slice(0, 2);
-  return h < 5 ? 'شب' : h < 11 ? 'صبح' : h < 15 ? 'ظهر' : h < 19 ? 'عصر' : 'شب';
-}
 /** The most frequent of a list; among equals the first, or the last when `late`. */
 function most(l: string[], late = false): string | null {
   const n = new Map<string, number>();
@@ -209,15 +211,15 @@ export function tellWeek(entries: WeekEntry[]): WeekTale {
     pages: WeekPage[] = [];
   if (!named.length)
     return {
-      title: 'هفته‌ای بی‌نام',
+      title: 'یه هفته‌ی بی‌اسم',
       pages: [
         {
           kind: 'start',
           days: uniq(list.map((e) => e.day)),
           key: null,
-          text: `این هفته ${fa(list.length)} بار به خودت سر زدی و اسمی روی حالت نذاشتی. همون‌طوری هم قبوله.`,
+          text: `این هفته ${fa(list.length)} بار سر زدی و هیچ‌کدوم اسم نداشت. همون‌جوری هم خوبه.`,
         },
-        { kind: 'end', days: [], key: null, text: 'اگه این هفته یه اسم داشت، چی صداش می‌کردی؟' },
+        { kind: 'end', days: [], key: null, text: 'اگه بخوای یه اسم روی این هفته بذاری، چی می‌ذاری؟' },
       ],
     };
   const turn = turnOf(named),
@@ -237,22 +239,23 @@ export function tellWeek(entries: WeekEntry[]): WeekTale {
     main = mainWord(before)!,
     first = keysOf(on(d0)).includes(main) ? main : mainWord(on(d0))!,
     s0 = sceneOf(on(d0).filter((e) => e.emotions.some((x) => x.key === first))),
-    at = s0 && where?.key !== first ? `، ${AT[s0]}` : '',
+    at = s0 && where?.key !== first ? `، وقتی ${SCENE_WHEN[s0]}` : '',
     rest = uniq(before.filter((e) => e.day !== d0 && e.emotions.some((x) => x.key === first)).map((e) => e.day)),
     others = before.filter((e) => e.emotions.some((x) => fam(x.key) !== fam(first))),
     second = most(keysOf(others).filter((k) => fam(k) !== fam(first))),
     secondDay = second ? others.find((e) => e.emotions.some((x) => x.key === second))!.day : null;
   let text =
     wdIndex(d0) === 0
-      ? `شنبه با ${q(first)} شروع شد${at}.`
-      : `ردپاهای این هفته از ${wd(d0)} شروع شد، با ${q(first)}${at}.`;
+      ? `هفته‌ات رو با ${q(labelOf(first), first)} شروع کردی${at}.`
+      : `این هفته اولین بار ${wd(d0)} نوشتی. ${was(first)}${at}.`;
   if (rest.length === 1 && second && secondDay === rest[0])
-    text += ` ${wd(rest[0])} هم همون بود و ${q(second)} کنارش نشست.`;
+    text += ` ${wd(rest[0])} ${sayFeelings([{ key: first }, { key: second }], q)}.`;
   else {
-    if (rest.length) text += ` ${and(rest.map(wd))} هم باهات موند.`;
-    if (second && secondDay) text += ` ${q(second)} هم ${secondDay === d0 ? 'همون روز' : wd(secondDay)} سراغت اومد.`;
+    if (rest.length) text += ` ${and(rest.map(wd))} هم هنوز ${was(first)}.`;
+    if (second && secondDay)
+      text += ` ${secondDay === d0 ? 'همون روز' : wd(secondDay)} ${sayAlso({ key: second }, q)}.`;
   }
-  const setting = where && `هر بار ${q(where.key)} اومد، ${SCENE_WHEN[where.scene]}.`;
+  const setting = where && `هر بار که ${was(where.key)}، ${SCENE_WHEN[where.scene]}.`;
   // about the same feeling, the two belong on one page
   if (setting && where!.key === first) text += ` ${setting}`;
   pages.push({ kind: 'start', days: uniq([d0, ...rest, ...(secondDay ? [secondDay] : [])]).sort(), key: first, text });
@@ -278,7 +281,7 @@ export function tellWeek(entries: WeekEntry[]): WeekTale {
       days: [quoted.day],
       key: quoted.emotions[0]?.key ?? null,
       entry: quoted.id,
-      text: `${wd(quoted.day)} ${partOfDay(quoted.time)} نوشته بودی`,
+      text: `${wd(quoted.day)} ${partOfDay(quoted.time)} نوشتی`,
     });
 
   /* the day it changed, and what followed */
@@ -294,22 +297,25 @@ export function tellWeek(entries: WeekEntry[]): WeekTale {
       key,
       from: mainWord(on(before[before.length - 1].day)),
       say: `بعد، ${wd(turn.day)} شد.`,
-      text: `${s ? SCENE_WHEN[s] + ' و ' : ''}${fresh ? 'برای اولین بار توی این هفته ' : ''}${q(key)} اومد.`,
+      text: `${s ? SCENE_WHEN[s] + '. ' : ''}${fresh ? 'اولین بار توی این هفته بود که' : 'این بار'} ${was(key)}.`,
     });
     const later = uniq(named.filter((e) => e.day > turn.day).map((e) => e.day)),
       told = later.length > 2 ? [later[0], later[later.length - 1]] : later;
     if (told.length) {
-      const part = (d: string, end: boolean) => {
+      const part = (d: string) => {
         const l2 = on(d),
           ks = uniq(keysOf(l2)).slice(0, 2),
           sc = sceneOf(l2);
-        return `${wd(d)}${sc ? `، ${AT[sc]}،` : ''} با ${and(ks.map(q))} ${end ? 'تموم شد' : 'گذشت'}`;
+        return `${wd(d)}${sc ? `، ${AT[sc]}،` : ''} ${sayFeelings(
+          ks.map((key) => ({ key })),
+          q,
+        )}.`;
       };
       middle.push({
         kind: 'after',
         days: later,
         key: mainWord(on(told[told.length - 1])),
-        text: told.map((d, i) => part(d, i > 0)).join(' و ') + '.',
+        text: told.map(part).join(' '),
       });
     }
   }
@@ -321,17 +327,17 @@ export function tellWeek(entries: WeekEntry[]): WeekTale {
       kind: 'page',
       days: uniq(list.filter((e) => !e.emotions.length).map((e) => e.day)),
       key: null,
-      text: `${un === 1 ? 'یه' : fa(un)} بار هم حالی داشتی که اسمی براش نذاشتی. اون هم مال همین هفته‌ست.`,
+      text: `${un === 1 ? 'یه' : fa(un)} بار هم حالت اسم نداشت. اونم مال همین هفته‌ست.`,
     });
   pages.push({
     kind: 'end',
     days: [],
     key: null,
     text: turn?.strong
-      ? `چی باعث شد ${wd(turn.day)} فرق کنه؟`
+      ? `${wd(turn.day)} چی فرق داشت؟`
       : where
-        ? `اگه بخوای از ${q(where.key)} فقط یه چیز بگی، چی می‌گی؟`
-        : 'اگه این هفته یه اسم داشت، چی صداش می‌کردی؟',
+        ? `اگه بخوای از ${q(labelOf(where.key), where.key)} فقط یه چیز بگی، چی می‌گی؟`
+        : 'اگه بخوای یه اسم روی این هفته بذاری، چی می‌ذاری؟',
   });
   const last = turn
     ? mainWord(

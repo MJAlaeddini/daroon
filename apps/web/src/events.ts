@@ -70,8 +70,17 @@ document.addEventListener('input', (e) => {
   if (t.id === 'loginUser') userTyped(t.value);
   else if (t.id === 'loginPw') pwTyped(t.value);
   else if (t.id === 'loginCode') codeTyped(t);
+  else if (t.id === 'callMe') {
+    const ok = t.form?.querySelector<HTMLButtonElement>('[data-act="callMe"]');
+    if (ok) ok.disabled = !t.value.trim();
+  }
 });
 document.addEventListener('submit', (e: any) => {
+  if (e.target.closest('[data-form="callMe"]')) {
+    e.preventDefault();
+    ACT.callMe();
+    return;
+  }
   const le = e.target.closest('[data-form="loginEmail"]');
   if (le) {
     e.preventDefault();

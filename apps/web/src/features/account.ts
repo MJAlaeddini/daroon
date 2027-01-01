@@ -3,6 +3,7 @@ import { $, $$, esc } from '../core/util';
 import { ApiError, api } from '../net/api';
 import { isDark } from '../sculpture/engine';
 import { resetSync, syncNow } from './sync';
+import { calledName } from './name';
 import { S } from '../state/app';
 import { DB, persist, reindex, visible } from '../state/store';
 import { IC } from '../ui/icons';
@@ -12,14 +13,13 @@ import { toast } from '../ui/toast';
 
 /* account */
 /** What someone is called: the name they chose, or their username until they do. */
-export const accountName = (): string =>
-  DB.account?.name || DB.account?.username || DB.account?.email?.split('@')[0] || '';
+export const accountName = (): string => calledName() || DB.account?.username || DB.account?.email?.split('@')[0] || '';
 export function initials(n) {
   n = (n || '').trim();
   return n ? n[0] : '';
 }
 export function avatarHTML(size = 34) {
-  const inner = DB.account
+  const inner = accountName()
     ? `<span class="av-l">${esc(initials(accountName()))}</span>`
     : '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="9" r="3.6"/><path d="M5.5 19.5c1.3-3.3 3.8-5 6.5-5s5.2 1.7 6.5 5"/></svg>';
   return `<span class="avatar" style="width:${size}px;height:${size}px">${inner}</span>`;
@@ -28,13 +28,14 @@ export function refreshAvatar() {
   const b = $('#avatarBtn');
   if (b) {
     b.innerHTML = avatarHTML();
-    b.setAttribute('aria-label', DB.account ? `حساب ${accountName()} و تنظیمات` : 'ورود و تنظیمات');
+    b.setAttribute('aria-label', DB.account ? `حساب ${accountName()} و تنظیمات` : 'حساب و تنظیمات');
   }
 }
 /* ═════════════════════════ sign-in ═════════════════════════
    Nobody has to make an account to start: the welcome page goes straight into the app, and after the first
-   check-in a sheet offers to keep the traces («نگهش داریم؟»). An account is a username (Latin) and a password; nothing to
-   wait for, no mail server needed. What to be called (Persian) is asked after it is made, and can be skipped. A six-digit
+   check-in a sheet offers to keep the traces («اگه گوشیت عوض شد چی؟»). An account is a username (Latin) and a password; nothing to
+   wait for, no mail server needed. What to be called was asked on the way in (views/login.ts), or is asked after
+   the account is made; any name will do, and it can be skipped. A six-digit
    code by email is offered where the server can send one, and Google where it has a client id. A forgotten password is
    replaced with a code to an address the person added to the account themselves.
    Sheet steps: password (sign up / sign in) → name · email → code (to sign in, to reset, or to add the address) · google.
@@ -78,7 +79,7 @@ type Purpose = 'login' | 'reset' | 'add';
 const login = {
   step: 'password' as Step,
   mode: 'signup' as 'signup' | 'login',
-  /** opened on its own after a check-in: «نگهش داریم؟» with «بعداً», instead of «ساختن حساب» */
+  /** opened on its own after a check-in: «اگه گوشیت عوض شد چی؟» with «بعداً», instead of «ساختن حساب» */
   keep: false,
   /** what a code by email is for */
   purpose: 'login' as Purpose,
@@ -89,23 +90,23 @@ const login = {
   err: '',
 };
 const USERNAME = /^[a-z0-9._]{3,24}$/;
-const errText = (e, invalid = 'این نشونی ایمیل درست به نظر نمی‌رسه.') =>
+const errText = (e, invalid = 'این ایمیل درست نیست. یه نگاه دیگه بنداز.') =>
   !(e instanceof ApiError)
-    ? 'یه چیزی درست پیش نرفت. دوباره امتحان کن.'
+    ? 'نشد. یه بار دیگه بزن.'
     : e.offline
-      ? 'به اینترنت وصل نیستی. وقتی وصل شدی دوباره امتحان کن.'
+      ? 'اینترنت قطعه. وصل که شد، دوباره بزن.'
       : {
           code_wrong: 'این کد درست نیست.',
-          code_expired: 'این کد دیگه کار نمی‌کنه؛ یه کد تازه بگیر.',
-          too_many_codes: 'چند بار پشت هم کد گرفتی. یه کم بعد دوباره امتحان کن.',
-          too_many_requests: 'چند بار پشت هم امتحان کردی. یه کم بعد دوباره بیا.',
+          code_expired: 'این کد دیگه کار نمی‌کنه. یه کد تازه بگیر.',
+          too_many_codes: 'کد زیاد گرفتی. چند دقیقه دیگه دوباره بیا.',
+          too_many_requests: 'زیاد امتحان کردی. چند دقیقه دیگه دوباره بیا.',
           invalid_input: invalid,
-          google_invalid: 'ورود با Google انجام نشد.',
-          username_taken: 'این نام کاربری رو کس دیگه‌ای برداشته؛ یکی دیگه امتحان کن.',
-          login_wrong: 'نام کاربری یا رمز درست نیست.',
-          no_account: 'این ایمیل به هیچ حسابی وصل نیست.',
+          google_invalid: 'با Google نشد. یه بار دیگه بزن.',
+          username_taken: 'این یکی رو قبلاً برداشتن. یکی دیگه بنویس.',
+          login_wrong: 'نام کاربری و رمز با هم جور نیستن. یه نگاه دیگه بنداز.',
+          no_account: 'با این ایمیل حسابی پیدا نکردم.',
           email_taken: 'این ایمیل مال یه حساب دیگه‌ست.',
-        }[e.code] || 'یه چیزی درست پیش نرفت. دوباره امتحان کن.';
+        }[e.code] || 'نشد. یه بار دیگه بزن.';
 interface Field {
   id: string;
   label: string;
@@ -142,8 +143,8 @@ const newPasswordField = (label: string) =>
     attrs: 'name="password" type="password" autocomplete="new-password" enterkeyhint="done" maxlength="128" required',
     hint:
       login.mode === 'signup' && login.step === 'password'
-        ? 'دست‌کم ۸ حرف. یادت بمونه؛ بدون ایمیل برنمی‌گرده.'
-        : 'دست‌کم ۸ حرف.',
+        ? 'حداقل ۸ حرف. یه جا بنویسش؛ بدون ایمیل برنمی‌گرده.'
+        : 'حداقل ۸ حرف.',
   });
 /** The welcome of each step: a title and one sentence. */
 function stepText(): [title: string, lead: string] {
@@ -151,26 +152,25 @@ function stepText(): [title: string, lead: string] {
   switch (login.step) {
     case 'name':
       return login.fresh
-        ? ['چی صدات کنیم؟', 'حسابت ساخته شد. این اسم رو فقط خودت می‌بینی.']
-        : ['چی صدات کنیم؟', 'این اسم رو فقط خودت می‌بینی.'];
+        ? ['دوست داری چی صدات کنم؟', 'حسابت ساخته شد. لازم نیست اسم واقعیت باشه؛ فقط خودت می‌بینیش.']
+        : ['دوست داری چی صدات کنم؟', 'لازم نیست اسم واقعیت باشه. فقط خودت می‌بینیش.'];
     case 'google':
-      return ['ورود با Google', 'فقط اسم و نشونی ایمیلت به درون داده می‌شه.'];
+      return ['ورود با Google', 'Google فقط اسم و ایمیلت رو بهم می‌ده.'];
     case 'code':
-      return ['کد رو بنویس', `یه کد شش‌رقمی به ${mail} فرستادیم.`];
+      return ['کد رو بنویس', `یه کد شش‌رقمی فرستادم به ${mail}.`];
     case 'email':
-      if (login.purpose === 'add')
-        return ['ایمیلت رو اضافه کن', 'اگه رمزت یادت رفت، با همین ایمیل یه رمز تازه می‌سازی.'];
-      if (login.purpose === 'login') return ['ورود با ایمیل', 'یه کد شش‌رقمی برات می‌فرستیم. رمز لازم نیست.'];
+      if (login.purpose === 'add') return ['ایمیلت رو اضافه کن', 'اگه رمزت یادت رفت، با همین یه رمز تازه می‌سازی.'];
+      if (login.purpose === 'login') return ['ورود با ایمیل', 'یه کد شش‌رقمی برات می‌فرستم. رمز نمی‌خواد.'];
       return authCfg.email
-        ? ['رمز تازه', 'ایمیلی رو بنویس که توی تنظیمات به حسابت اضافه کردی؛ یه کد برات می‌فرستیم.']
+        ? ['رمز تازه', 'ایمیلی که به حسابت اضافه کرده بودی رو بنویس تا یه کد بفرستم.']
         : [
             'رمزت یادت رفته؟',
-            'درون فعلاً ایمیل نمی‌فرسته و برای همین رمز رو نمی‌تونه برگردونه. ولی ردپاهات روی دستگاهی که قبلاً باهاش وارد شدی هستن؛ اون‌جا یه حساب تازه بساز تا همراهش بیان.',
+            'فعلاً نمی‌تونم ایمیل بفرستم، برای همین رمزت رو هم نمی‌تونم برگردونم. ولی نوشته‌هات روی دستگاهی که قبلاً باهاش اومده بودی هست؛ همون‌جا یه حساب تازه بساز تا باهات بیان.',
           ];
     default:
       return login.mode === 'signup'
-        ? [login.keep ? 'نگهش داریم؟' : 'ساختن حساب', 'با یه حساب، ردپاهات گم نمی‌شن.']
-        : ['خوش برگشتی', 'ردپاهات منتظرتن.'];
+        ? [login.keep ? 'اگه گوشیت عوض شد چی؟' : 'ساختن حساب', 'یه حساب بساز که حرفات گم نشه.']
+        : ['خوش برگشتی', 'همه‌چی همون‌جاست که گذاشته بودی.'];
   }
 }
 export function loginSheetHTML() {
@@ -185,8 +185,8 @@ export function loginSheetHTML() {
 
   if (login.step === 'name')
     return page(`<form class="authform" data-form="loginName" novalidate>
-      ${field({ id: 'loginName', label: 'اسمت <small>(اختیاری)</small>', attrs: `name="name" maxlength="24" autocomplete="given-name" enterkeyhint="done" placeholder="مثلاً یحیی" value="${esc(DB.account?.name ?? '')}"` })}
-      ${go('تمام')}</form>${more(quiet('closeSheet', login.fresh ? 'فعلاً نه' : 'بی‌خیال'))}`);
+      ${field({ id: 'loginName', label: 'اسمت', attrs: `name="name" maxlength="24" autocomplete="nickname" enterkeyhint="done" placeholder="هر اسمی که دوست داری" value="${esc(calledName())}"` })}
+      ${go('همین خوبه')}</form>${more(quiet('closeSheet', login.fresh ? 'بعداً می‌گم' : 'ولش کن'))}`);
   if (login.step === 'google')
     return page(`<div id="gsiBtn" class="gsi"></div>${err}${more(quiet('loginPassword', 'با نام کاربری و رمز'))}`);
   if (login.step === 'code')
@@ -212,7 +212,7 @@ export function loginSheetHTML() {
         id: 'loginUser',
         label: 'نام کاربری',
         latin: true,
-        hint: up ? 'با حروف انگلیسی' : '',
+        hint: up ? 'هر چی دوست داری، با حروف انگلیسی' : '',
         attrs: `name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" maxlength="24" placeholder="yahya" value="${esc(login.user)}" required`,
         after: up ? '<div class="auth-sug" id="userSug" hidden></div>' : '',
       })}
@@ -228,9 +228,9 @@ export function loginSheetHTML() {
               aside: '<button type="button" class="link" data-act="loginForgot">رمزم یادم رفته</button>',
             })
       }
-      ${go(up ? (login.keep ? 'نگه دار' : 'ساختن حساب') : 'ورود')}</form>
+      ${go(up ? (login.keep ? 'حساب می‌سازم' : 'ساختن حساب') : 'ورود')}</form>
     ${up ? '' : altWaysHTML()}
-    ${more(up ? (login.keep ? quiet('closeSheet', 'بعداً') : '') + quiet('loginPassword', 'حساب دارم؛ ورود') : quiet('loginSignup', 'حساب ندارم؛ یکی بسازم'))}`);
+    ${more(up ? (login.keep ? quiet('closeSheet', 'بعداً') : '') + quiet('loginPassword', 'حساب دارم') : quiet('loginSignup', 'حساب ندارم، یکی می‌سازم'))}`);
 }
 function refreshLogin() {
   const sh = $('#layer .sheet');
@@ -343,7 +343,7 @@ export function userTyped(raw: string) {
   const v = (raw || '').trim();
   const bad = (m: string) => say('#loginUser', m, 'bad');
   suggest([]);
-  if (/[^ -~]/.test(v)) return bad('نام کاربری با حروف انگلیسیه. صفحه‌کلیدت رو انگلیسی کن.');
+  if (/[^ -~]/.test(v)) return bad('اینو با حروف انگلیسی بنویس. صفحه‌کلیدت رو عوض کن.');
   if (/[^A-Za-z0-9._]/.test(v)) return bad('فقط حروف انگلیسی، عدد، نقطه و _ ؛ بدون فاصله.');
   say('#loginUser');
   const u = v.toLowerCase();
@@ -354,12 +354,8 @@ export function userTyped(raw: string) {
     try {
       const r = await api.usernameStatus(u, ctl.signal);
       if (ctl.signal.aborted || ($('#loginUser') as HTMLInputElement | null)?.value.trim().toLowerCase() !== u) return;
-      if (r.available) return say('#loginUser', 'این نام کاربری آزاده.', 'ok');
-      bad(
-        r.suggestions.length
-          ? 'این نام کاربری رو کس دیگه‌ای برداشته. این‌ها آزادن:'
-          : 'این نام کاربری رو کس دیگه‌ای برداشته.',
-      );
+      if (r.available) return say('#loginUser', 'خوبه، کسی برش نداشته.', 'ok');
+      bad(r.suggestions.length ? 'این یکی رو قبلاً برداشتن. اینا آزادن:' : 'این یکی رو قبلاً برداشتن.');
       suggest(r.suggestions);
     } catch (e) {
       /* unknown: signing up will tell */
@@ -372,13 +368,13 @@ export function pickUsername(u: string) {
   inp.value = u;
   login.user = u;
   suggest([]);
-  say('#loginUser', 'این نام کاربری آزاده.', 'ok');
+  say('#loginUser', 'خوبه، کسی برش نداشته.', 'ok');
   ($('#loginPw') as HTMLInputElement | null)?.focus({ preventScroll: true });
 }
 /** What a new password still lacks, or how good it is, in one sentence. */
 export function pwTyped(pw: string) {
   if (!(login.step === 'password' ? login.mode === 'signup' : login.purpose === 'reset') || !pw) return say('#loginPw');
-  if (pw.length < 8) return say('#loginPw', `دست‌کم ۸ حرف؛ ${fa(8 - pw.length)} تا دیگه بنویس.`);
+  if (pw.length < 8) return say('#loginPw', `${fa(8 - pw.length)} تا دیگه بنویس تا بشه ۸ تا.`);
   if (/[\u0600-\u06FF]/.test(pw)) return say('#loginPw', 'خوبه؛ فارسی نوشتی، موقع ورود هم فارسی بنویس.', 'ok');
   const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length;
   const strong = pw.length >= 14 || (pw.length >= 11 && kinds >= 3);
@@ -400,48 +396,70 @@ export async function submitPassword(username: string, password: string) {
   const user = (username || '').trim().toLowerCase(),
     up = login.mode === 'signup';
   login.user = user;
-  if (/[^ -~]/.test(user)) return fail('نام کاربری با حروف انگلیسیه. صفحه‌کلیدت رو انگلیسی کن.', '#loginUser');
+  if (/[^ -~]/.test(user)) return fail('اینو با حروف انگلیسی بنویس. صفحه‌کلیدت رو عوض کن.', '#loginUser');
   if (!user) return fail('نام کاربریت رو بنویس.', '#loginUser');
   if (!USERNAME.test(user))
     return up
       ? fail('سه تا بیست‌وچهار حرف: انگلیسی، عدد، نقطه یا _', '#loginUser')
-      : fail('نام کاربری یا رمز درست نیست.');
+      : fail('نام کاربری و رمز با هم جور نیستن. یه نگاه دیگه بنداز.');
   if (!password) return fail('رمز رو بنویس.', '#loginPw');
   if (up && password.length < 8) return fail(shortPw(password), '#loginPw');
   await sending(
     async () => {
-      const { account } = up ? await api.signup(user, password) : await api.login(user, password);
+      const { account } = up
+        ? await api.signup(user, password, DB.callMe || undefined)
+        : await api.login(user, password);
       login.user = '';
-      await signedIn(account, up);
+      await signedIn(account, up && !account.name);
     },
     (e) => {
       if (e instanceof ApiError && e.code === 'username_taken') {
-        fail('این نام کاربری رو کس دیگه‌ای برداشته.', '#loginUser');
+        fail('این یکی رو قبلاً برداشتن.', '#loginUser');
         userTyped(user);
-      } else fail(errText(e, up ? 'نام کاربری یا رمز قابل قبول نیست.' : 'نام کاربری یا رمز درست نیست.'));
+      } else
+        fail(
+          errText(
+            e,
+            up ? 'این نام کاربری یا رمز نشد. یکی دیگه بنویس.' : 'نام کاربری و رمز با هم جور نیستن. یه نگاه دیگه بنداز.',
+          ),
+        );
     },
   );
 }
-const shortPw = (pw: string) => `رمز دست‌کم ۸ حرفه؛ ${fa(8 - pw.length)} تا دیگه بنویس.`;
-/** The last step after an account is made; an empty name is the same as «not now». */
+const shortPw = (pw: string) => `رمز حداقل ۸ حرفه؛ ${fa(8 - pw.length)} تا دیگه بنویس.`;
+/** Keeps what the person wants to be called, on this device; an account made later takes it along. */
+export function callMe(name: string) {
+  DB.callMe = name.trim().slice(0, 24);
+  persist({ quiet: true });
+  refreshAvatar();
+}
+/** The last step after an account is made, if they haven't said it before; an empty name is the same as «not now». */
 export async function submitName(name: string) {
   name = (name || '').trim();
-  if (!name || name === DB.account?.name) return closeSheet();
+  if (!name || name === calledName()) return closeSheet();
+  // without an account the name is only kept here
+  if (!DB.account) {
+    callMe(name);
+    closeSheet();
+    renderView({ quiet: true });
+    toast(`باشه ${esc(name)}، یادم می‌مونه.`);
+    return;
+  }
   await sending(
     async () => {
       const { account } = await api.rename(name);
       setAccount(account);
       closeSheet();
-      toast(login.fresh ? `خوش اومدی، ${esc(name)}.` : 'اسمت عوض شد.');
+      toast(login.fresh ? `خوش اومدی ${esc(name)}.` : `باشه ${esc(name)}، یادم می‌مونه.`);
     },
-    (e) => fail(errText(e, 'این اسم قابل قبول نیست.')),
+    (e) => fail(errText(e, 'این اسم نشد. یکی دیگه بنویس.')),
   );
 }
 export async function submitEmail(email: string) {
   email = (email || '').trim();
   login.email = email;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    return fail('این نشونی ایمیل درست به نظر نمی‌رسه.', '#loginEmailInput');
+    return fail('این ایمیل درست نیست. یه نگاه دیگه بنداز.', '#loginEmailInput');
   await sending(
     async () => {
       await api.requestCode(email);
@@ -493,7 +511,7 @@ export async function submitCode(code: string, password = '') {
 export async function resendCode() {
   try {
     await api.requestCode(login.email);
-    toast('یه کد تازه فرستادیم.');
+    toast('یه کد تازه فرستادم.');
   } catch (e) {
     fail(errText(e));
   }
@@ -545,13 +563,15 @@ async function mountGoogle() {
       width: Math.min(320, host.clientWidth || 320),
     });
   } catch (e) {
-    login.err = 'Google در دسترس نیست. می‌تونی با نام کاربری و رمز وارد شی.';
+    login.err = 'Google الان جواب نمی‌ده. با نام کاربری و رمز بیا.';
     refreshLogin();
   }
 }
 
 function setAccount(account) {
   DB.account = account;
+  // the name goes along with them when they sign out of this device's account
+  if (account.name) DB.callMe = account.name;
   persist({ quiet: true });
   refreshAvatar();
 }
@@ -569,7 +589,7 @@ export async function signedIn(account, askName = false) {
   S.prev = [];
   S.view = 'today';
   renderView();
-  if (!askName) toast(accountName() ? `خوش اومدی، ${esc(accountName())}.` : 'وارد شدی.');
+  if (!askName) toast(accountName() ? `خوش اومدی ${esc(accountName())}.` : 'وارد شدی.');
   void syncNow().then(pullStories);
 }
 export async function pullStories() {
@@ -610,6 +630,7 @@ export async function deleteAccount() {
   DB.entries = DB.entries.filter((e) => e.demo);
   DB.stories = [];
   DB.weeks = {};
+  DB.callMe = '';
   persist({ quiet: true });
   reindex();
   refreshAvatar();
@@ -617,7 +638,7 @@ export async function deleteAccount() {
   S.prev = [];
   S.view = 'login';
   renderView();
-  toast('حسابت و همه‌ی ردپاهاش پاک شد.');
+  toast('حسابت و هر چی نوشته بودی پاک شد.');
 }
 export function sessionExpired() {
   if (!DB.account) return;
@@ -625,5 +646,5 @@ export function sessionExpired() {
   resetSync();
   persist({ quiet: true });
   refreshAvatar();
-  toast('نشست ورودت تموم شده؛ ردپاها روی همین دستگاه می‌مونن. برای همگام‌سازی دوباره وارد شو.');
+  toast('از حسابت اومدی بیرون. نوشته‌هات همین‌جان؛ دوباره که وارد شی، روی بقیه‌ی دستگاه‌هات هم میان.');
 }

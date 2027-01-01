@@ -59,12 +59,12 @@ describe('a week told from its entries', () => {
     expect(t.title).toBe('از نگرانی تا آرامش');
     expect(t.pages.map((p) => p.kind)).toEqual(['start', 'moment', 'turn', 'after', 'end']);
     expect(by('start').text).toBe(
-      'شنبه با «نگرانی» شروع شد. یکشنبه هم همون بود و «دلتنگی» کنارش نشست. هر بار «نگرانی» اومد، سر کار یا درس بودی.',
+      'هفته‌ات رو با «نگرانی» شروع کردی. یکشنبه هم «نگران» بودی، هم «دلتنگ». هر بار که «نگران» بودی، سر کار یا درس بودی.',
     );
     expect(by('turn')).toMatchObject({ days: ['2026-12-23'], key: 'امید', from: 'غم', say: 'بعد، چهارشنبه شد.' });
-    expect(by('turn').text).toBe('با دوستات بودی و برای اولین بار توی این هفته «امید» اومد.');
-    expect(by('after').text).toBe('پنجشنبه با «آرامش» گذشت و جمعه، کنار خانواده، با «آرامش» و «خوشحالی» تموم شد.');
-    expect(by('end').text).toBe('چی باعث شد چهارشنبه فرق کنه؟');
+    expect(by('turn').text).toBe('با دوستات بودی. اولین بار توی این هفته بود که «امیدوار» بودی.');
+    expect(by('after').text).toBe('پنجشنبه «آروم» بودی. جمعه، کنار خانواده، هم «آروم» بودی، هم «خوشحال».');
+    expect(by('end').text).toBe('چهارشنبه چی فرق داشت؟');
   });
   it('gives a setting its own page when it is about another feeling', () => {
     const o = tellWeek([
@@ -75,7 +75,7 @@ describe('a week told from its entries', () => {
     expect(o.pages[1]).toMatchObject({ kind: 'where', key: 'نگرانی', days: ['2026-12-20', '2026-12-21'] });
   });
   it('points at the note and never copies it', () => {
-    expect(by('moment')).toMatchObject({ entry: '2026-12-2223:10', text: 'سه‌شنبه شب نوشته بودی' });
+    expect(by('moment')).toMatchObject({ entry: '2026-12-2223:10', text: 'سه‌شنبه شب نوشتی' });
     expect(JSON.stringify(t)).not.toContain('گوش بده');
     expect(quoteOf(week[2].note)).toBe('دلم می‌خواست یکی فقط گوش بده');
     expect(quoteOf('خب')).toBeNull();
@@ -85,20 +85,20 @@ describe('a week told from its entries', () => {
     const same = tellWeek([week[0], week[1], e('2026-12-22', '09:00', ['نگرانی'])]);
     expect(same.pages.map((p) => p.kind)).toEqual(['start', 'end']);
     expect(same.title).toBe('هفته‌ای به رنگ نگرانی');
-    expect(same.pages[0].text).toContain('یکشنبه و سه‌شنبه هم باهات موند.');
+    expect(same.pages[0].text).toContain('یکشنبه و سه‌شنبه هم هنوز «نگران» بودی.');
   });
   it('tells a change toward heavier feelings in the same plain way', () => {
     const down = tellWeek([e('2026-12-19', '10:00', ['خوشحالی']), e('2026-12-23', '10:00', ['خشم'])]);
     expect(down.title).toBe('از خوشحالی تا خشم');
-    expect(down.pages[1].text).toBe('برای اولین بار توی این هفته «خشم» اومد.');
+    expect(down.pages[1].text).toBe('اولین بار توی این هفته بود که «عصبانی» بودی.');
   });
   it('has something to say about unnamed moments and one busy day', () => {
     const none = tellWeek([e('2026-12-19', '10:00', []), e('2026-12-19', '12:00', [])]);
-    expect(none.title).toBe('هفته‌ای بی‌نام');
+    expect(none.title).toBe('یه هفته‌ی بی‌اسم');
     expect(none.pages).toHaveLength(2);
     const one = tellWeek([e('2026-12-21', '10:00', ['custom:بی‌حس']), e('2026-12-21', '12:00', [])]);
-    expect(one.pages[0].text).toBe('ردپاهای این هفته از دوشنبه شروع شد، با «بی‌حس».');
-    expect(one.pages[1].text).toContain('یه بار هم حالی داشتی');
+    expect(one.pages[0].text).toBe('این هفته اولین بار دوشنبه نوشتی. حالت «بی‌حس» بود.');
+    expect(one.pages[1].text).toContain('یه بار هم حالت اسم نداشت');
   });
 });
 

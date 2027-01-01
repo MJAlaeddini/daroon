@@ -44,9 +44,9 @@ export function vExplore() {
         )
         .join('')}</div>`,
   ).join('');
-  return `<div class="flow-head">${backButton('back')}${S.editing ? '<span class="step">ویرایش ردپا</span>' : progressBar(0)}<span class="r-close-pad" aria-hidden="true"></span></div>
+  return `<div class="flow-head">${backButton('back')}${S.editing ? '<span class="step">عوض کردن</span>' : progressBar(0)}<span class="r-close-pad" aria-hidden="true"></span></div>
   <div class="x-grid">
-    <div class="x-intro"><h1 class="ed r" style="--i:0" tabindex="-1" data-autofocus>بین احساس‌ها بگرد</h1><p class="vh">تا سه تا. هر کدوم، درونت رو یه جور شکل می‌ده.</p></div>
+    <div class="x-intro"><h1 class="ed r" style="--i:0" tabindex="-1" data-autofocus>کدومش به حالت می‌خوره؟</h1><p class="vh">تا سه تا می‌تونی بگی.</p></div>
     <div class="x-stage">
       <div class="anchor-explore" data-anchor data-scale=".7"></div>
       <div class="x-fine" id="xfine">${fineHTML()}</div>
@@ -75,7 +75,7 @@ export function fineHTML(): string {
   if (!it || it.custom) return '';
   const par = it.parent && REFINE[it.parent] ? it.parent : null;
   if (!par) return '';
-  return `<span class="x-q">دقیق‌تر:</span>${REFINE[par]
+  return `<span class="x-q">یا بهتر بگم:</span>${REFINE[par]
     .map(
       (r) =>
         `<button class="rf fw" type="button" data-act="refine" data-i="${d.focus}" data-key="${r}" aria-pressed="${it.key === r}" style="${wordVars(r)}">${r}</button>`,
@@ -94,19 +94,19 @@ export function trayHTML() {
         `<button class="word fw" type="button" data-act="removeSel" data-i="${i}" aria-pressed="true" aria-label="${esc(labelOf(it.key))}، برداشتن" style="${wordVars(it.key)}">${esc(labelOf(it.key))}</button>`,
     )
     .join('<i class="v-dot" aria-hidden="true"></i>');
-  return `<span class="vh" role="status">${n ? `${fa(n)} از ${fa(3)} کلمه` : 'هنوز کلمه‌ای انتخاب نشده'}</span>${own || n < 3 ? `<div class="v-line">${own}${own && n < 3 ? '<i class="v-dot" aria-hidden="true"></i>' : ''}${n < 3 ? customHTML() : ''}</div>` : ''}`;
+  return `<span class="vh" role="status">${n ? `${fa(n)} از ${fa(3)} کلمه` : 'هنوز کلمه‌ای نگفتی'}</span>${own || n < 3 ? `<div class="v-line">${own}${own && n < 3 ? '<i class="v-dot" aria-hidden="true"></i>' : ''}${n < 3 ? customHTML() : ''}</div>` : ''}`;
 }
 export function customHTML() {
   return S.customOpen
     ? `<form class="custom" data-form="custom"><label class="vh" for="customInput">کلمه‌ی خودت</label>
-      <input class="inp" id="customInput" maxlength="28" autocomplete="off" enterkeyhint="done" placeholder="حالت رو با یه کلمه بنویس"><button class="addbtn" type="submit">اضافه کن</button></form>`
-    : `<button class="link" data-act="openCustom">با کلمه‌ی خودم بگم</button>`;
+      <input class="inp" id="customInput" maxlength="28" autocomplete="off" enterkeyhint="done" placeholder="هر کلمه‌ای که خودت می‌گی"><button class="addbtn" type="submit">همینه</button></form>`
+    : `<button class="link" data-act="openCustom">یه کلمه‌ی دیگه می‌گم</button>`;
 }
 export function xbarHTML() {
   const n = S.draft.items.length;
   return duo(
     S.editing
-      ? { label: 'انصراف', act: 'back' }
+      ? { label: 'ولش کن', act: 'back' }
       : { label: 'کمکم کن', act: 'toGuide', attrs: 'aria-label="نمی‌دونم؛ کمکم کن"' },
     {
       label: `بعدی${n ? `<span class="vh"> با ${fa(n)} کلمه</span>` : ''}`,

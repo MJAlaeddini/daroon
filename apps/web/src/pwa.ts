@@ -15,7 +15,7 @@ function showUpdate(apply: () => void) {
   const el = document.createElement('div');
   el.className = 'upd';
   el.setAttribute('role', 'status');
-  el.innerHTML = '<span>نسخه‌ی تازه‌ی درون آماده‌ست</span><button type="button">به‌روزرسانی</button>';
+  el.innerHTML = '<span>درون یه کم بهتر شده. تازه‌ش کنم؟</span><button type="button">تازه‌ش کن</button>';
   el.querySelector('button')!.addEventListener('click', () => {
     el.classList.add('busy');
     apply();

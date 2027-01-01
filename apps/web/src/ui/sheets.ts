@@ -1,6 +1,7 @@
 import { authButtonsHTML } from '../features/account';
 import { fa, fmtDay, type Pattern } from '@daroon/shared';
 import { $, esc } from '../core/util';
+import { calledName } from '../features/name';
 import { accountName, authCfg, avatarHTML } from '../features/account';
 import { mqReduce, reduced } from '../sculpture/engine';
 import { Stage, grow, pickAnchor } from '../stage/stage';
@@ -45,13 +46,13 @@ export function openDaySheet(k) {
     fmtDay(k),
   );
 }
-/* «همه‌ی شمارش‌ها»: what the patterns page leaves out on a phone */
+/* «چند بار چی گفتی»: what the patterns page leaves out on a phone */
 export function openCounts() {
-  openSheet('counts', countsHTML(), 'همه‌ی شمارش‌ها');
+  openSheet('counts', countsHTML(), 'چند بار چی گفتی');
 }
 /* what waits behind the tiles: where a pattern comes from, and on a phone the told weeks */
 export function openPattern(p: Pattern) {
-  openSheet('pattern', patternHTML(p), 'از کجا فهمیدیم؟');
+  openSheet('pattern', patternHTML(p), 'از کجا می‌دونم؟');
 }
 export function openShelf() {
   openSheet('shelf', shelfHTML(), 'داستان هفته‌ها');
@@ -77,7 +78,7 @@ export function openEntry(id: string, from?: Element | null) {
   if (!e) return;
   const r = from?.getBoundingClientRect() || null;
   S.entry = id;
-  const label = `ردپای ساعت ${fa(e.time)}`;
+  const label = `ساعت ${fa(e.time)}`;
   if (S.sheet === 'day' && $('#layer .sheet')) {
     // from the day's sheet: the same sheet goes one level in, with a way back to the day
     S.entFrom = 'day';
@@ -200,19 +201,19 @@ export function settingsHTML() {
   if (page === 'account')
     return `<div class="sheet-top"><span></span><button class="ib" data-act="closeSheet" aria-label="بستن">${IC.close}</button></div>
   <div class="sheet-scroll set">
-    <section class="profile">${avatarHTML(72)}<div><h2 class="ed" tabindex="-1" data-autofocus>${acc ? esc(accountName()) : 'بدون حساب'}</h2>
-      <p class="fine">${acc ? `${acc.provider === 'google' ? 'با Google' : acc.provider === 'password' ? `<bdi dir="ltr">@${esc(acc.username || '')}</bdi>` : 'با ایمیل'} · از ${fmtDay(acc.since, { weekday: false })}` : 'ردپاها فقط روی همین دستگاه هستن.'}</p></div>
-      <div class="pstats"><div><b class="num">${fa(all.length)}</b><span>ردپا</span></div><div><b class="num">${fa(days)}</b><span>روز</span></div><div><b class="num">${fa(words)}</b><span>کلمه‌ی متفاوت</span></div></div>
+    <section class="profile">${avatarHTML(72)}<div><h2 class="ed" tabindex="-1" data-autofocus>${esc(accountName()) || 'بدون حساب'}</h2>
+      <p class="fine">${acc ? `${acc.provider === 'google' ? 'با Google' : acc.provider === 'password' ? `<bdi dir="ltr">@${esc(acc.username || '')}</bdi>` : 'با ایمیل'} · از ${fmtDay(acc.since, { weekday: false })}` : 'نوشته‌هات فقط روی همین دستگاهن.'}</p></div>
+      <div class="pstats"><div><b class="num">${fa(all.length)}</b><span>بار سر زدی</span></div><div><b class="num">${fa(days)}</b><span>روز</span></div><div><b class="num">${fa(words)}</b><span>جور حال</span></div></div>
       ${acc ? '' : `<div class="auth-btns">${authButtonsHTML()}</div>`}</section>
-    <section class="set-sec rows">${acc ? row('editName', 'اسمت', acc.name ? esc(acc.name) : 'چی صدات کنیم؟') : ''}${
+    <section class="set-sec rows">${row('editName', 'اسمت', esc(calledName()) || 'دوست داری چی صدات کنم؟')}${
       acc?.username && (acc.email || authCfg.email)
         ? row('addEmail', 'ایمیل', acc.email ? `<bdi dir="ltr">${esc(acc.email)}</bdi>` : 'برای وقتی که رمزت یادت بره')
         : ''
-    }${canInstall() ? row('installApp', 'نصب روی گوشی', 'از صفحه‌ی اصلی، مثل یه برنامه باز می‌شه') : ''}${row('setPage', 'تنظیمات', 'ظاهر، حرکت، داده‌ها')}${row('aboutPage', 'درباره‌ی درون', 'پژوهش‌ها و این‌که شکل چه چیزی نیست')}</section>
+    }${canInstall() ? row('installApp', 'نصب روی گوشی', 'مثل بقیه‌ی برنامه‌هات باز می‌شه') : ''}${row('setPage', 'تنظیمات', 'ظاهر، حرکت، داده‌ها')}${row('aboutPage', 'درباره‌ی درون', 'سنگ‌ها چی هستن و چی نیستن')}</section>
     ${
       acc
-        ? `<section class="set-sec"><button class="outline danger" data-act="signOut">خروج از حساب</button><p class="fine">ردپاها روی این دستگاه می‌مونن.</p>
-      <button class="link danger-link" data-act="${S.deleteArm ? 'deleteYes' : 'deleteAsk'}">${S.deleteArm ? 'مطمئنی؟ حساب و همه‌ی ردپاهاش از همه‌ی دستگاه‌ها پاک می‌شه' : 'حذف حساب'}</button></section>`
+        ? `<section class="set-sec"><button class="outline danger" data-act="signOut">خروج از حساب</button><p class="fine">نوشته‌هات روی این دستگاه می‌مونن.</p>
+      <button class="link danger-link" data-act="${S.deleteArm ? 'deleteYes' : 'deleteAsk'}">${S.deleteArm ? 'حسابت و هر چی نوشتی، از همه‌ی دستگاه‌هات پاک می‌شه. پاکش کنم؟' : 'حذف حساب'}</button></section>`
         : ''
     }
   </div>`;
@@ -225,10 +226,10 @@ export function settingsHTML() {
   return `${head('تنظیمات')}<div class="sheet-scroll set">
     <section class="set-sec"><div class="dirs" role="radiogroup" aria-label="ظاهر">${dirs.map(([id, t, bg, sd, gl]) => `<button class="dir" role="radio" data-act="dir" data-d="${id}" aria-checked="${s.direction === id}"><span class="pv" style="background:${bg};--pvs:${sd};--pvg:${gl}"></span><b>${t}</b></button>`).join('')}</div></section>
     <section class="set-sec">
-      ${sw('toggleMotion', reduced(), 'حرکت کمتر', mqReduce.matches && s.motion === 'system' ? 'دستگاهت حرکت کمتر رو خواسته.' : '')}</section>
+      ${sw('toggleMotion', reduced(), 'حرکت کمتر', mqReduce.matches && s.motion === 'system' ? 'دستگاهت اینو خواسته.' : '')}</section>
     <section class="set-sec">
-      <div class="btnrow"><button class="outline danger" data-act="${S.wipeArm ? 'wipeYes' : 'wipeAsk'}">${S.wipeArm ? (acc ? 'مطمئنی؟ از همه‌ی دستگاه‌هات پاک می‌شه' : 'مطمئنی؟ همه‌ی ردپاهای خودت پاک می‌شه') : 'پاک کردن ردپاهای خودم'}</button></div>
-      <p class="fine">${IC.lock.replace('class="ic"', 'class="ic" style="width:14px;height:14px;vertical-align:-2px"')} ${acc ? 'ردپاها با حسابت روی دستگاه‌هات همگام می‌شن. یادداشت‌ها فقط روی همین دستگاه می‌مونن و به سرور فرستاده نمی‌شن.' : 'همه‌چیز فقط در همین مرورگر ذخیره می‌شه و به هیچ سروری فرستاده نمی‌شه.'}</p></section>
+      <div class="btnrow"><button class="outline danger" data-act="${S.wipeArm ? 'wipeYes' : 'wipeAsk'}">${S.wipeArm ? (acc ? 'از همه‌ی دستگاه‌هات پاک می‌شه. پاک کنم؟' : 'هر چی نوشتی پاک می‌شه. پاک کنم؟') : 'پاک کردن نوشته‌هام'}</button></div>
+      <p class="fine">${IC.lock.replace('class="ic"', 'class="ic" style="width:14px;height:14px;vertical-align:-2px"')} ${acc ? 'حال‌هایی که گفتی، با حسابت روی همه‌ی دستگاه‌هات هست. یادداشت‌هات فقط روی همین دستگاه می‌مونن.' : 'همه‌چی فقط توی همین مرورگر می‌مونه و جایی فرستاده نمی‌شه.'}</p></section>
   </div>`;
 }
 export function openSettings() {
