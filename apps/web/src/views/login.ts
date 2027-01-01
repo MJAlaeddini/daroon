@@ -5,7 +5,7 @@ import { duo } from '../ui/duo';
 /* The welcome page: the stone, one question, one way in. Nobody is asked for an account here, or for a real name:
  * «شروع کنیم» asks what they like to be called (any word will do, and it can be left for later), then opens the app. The
  * name stays on the device; an account is offered after the first check-in (features/account.ts). */
-const welcome = () => `<h1 class="hero" tabindex="-1" data-autofocus>حالت چه شکلیه؟</h1>
+export const welcome = () => `<h1 class="hero" tabindex="-1" data-autofocus>حالت چه شکلیه؟</h1>
     <div class="login-acts">
       <button class="primary auth-main" data-act="loginStart">شروع کنیم</button>
       <button class="quiet" data-act="loginPassword">حساب دارم</button>

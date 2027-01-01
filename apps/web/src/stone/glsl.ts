@@ -160,18 +160,28 @@ void main() {
   float R = outlineMix(th);
   float rho = length(q) / R;
   float rb = rho + 0.06 * sin(2.0 * th + uWobble) + 0.04 * sin(3.0 * th - 1.7 * uWobble);
-  vec4 sum = vec4(0.0);
+  vec4 sum = vec4(0.0), was = vec4(0.0), will = vec4(0.0);
   float msum = 0.0;
+  vec2 ends = vec2(0.0);
   for (int i = 0; i < uN; i++) {
-    float g = wt(i, v) * (exp(-pow((rb - uA[i].y) / 0.3, 2.0)) + 1e-5);
+    float layer = exp(-pow((rb - uA[i].y) / 0.3, 2.0)) + 1e-5;
+    float g = wt(i, v) * layer;
     float phi = th - uA[i].z;
     vec2 src = uB[i].xy + vec2(cos(phi), sin(phi)) * rho * outline(i, phi);
     vec4 c = art(i, src);
     c.rgb = mix(c.rgb, vec3(dot(c.rgb, vec3(0.3, 0.45, 0.25))), uB[i].z);
     sum += g * c;
     msum += g;
+    was += uW[i].x * layer * c;
+    will += uW[i].y * layer * c;
+    ends += uW[i] * layer;
   }
   sum /= max(msum, 1e-6);
+  /* the painted light around the body is not part of it: the wave would cut it along a line, so all of it turns together */
+  if (uWave.w > 0.5) {
+    vec4 around = mix(was / max(ends.x, 1e-6), will / max(ends.y, 1e-6), smoothstep(0.0, 1.0, uWave.z));
+    sum = mix(sum, around, smoothstep(0.94, 1.08, rho));
+  }
   if (uSep > 0.0) {
     vec4 o = vec4(0.0);
     for (int j = 0; j < uParts; j++) {

@@ -1294,17 +1294,20 @@ body[data-flow='1'] #views {
   box-shadow: 0 0 22px 2px color-mix(in srgb, var(--wf) 40%, transparent);
   will-change: transform, opacity;
 }
-/* the soft light of the feelings behind the stone (stage.ts), two layers so one colour fades into the next */
+/* the soft light of the feelings behind the stone (stage.ts moves it). It thins out along a curve, so it has no edge */
 .aura-in {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--au) var(--au-k), transparent) 20%, transparent);
-  transition: opacity 0.9s ease;
-}
-.aura-in.on {
-  opacity: 1;
+  --au-c: color-mix(in srgb, var(--au) var(--au-k), transparent);
+  background: radial-gradient(
+    closest-side,
+    var(--au-c) 30%,
+    color-mix(in srgb, var(--au-c) 78%, transparent) 48%,
+    color-mix(in srgb, var(--au-c) 42%, transparent) 64%,
+    color-mix(in srgb, var(--au-c) 14%, transparent) 82%,
+    transparent
+  );
 }
 #stage canvas {
   position: relative;

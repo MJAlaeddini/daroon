@@ -270,6 +270,13 @@ export function loginStep(step: Step, mode?: 'signup' | 'login', purpose: Purpos
   login.err = '';
   refreshLogin();
 }
+/** Steps of the sign-in sheet that go back to an earlier one: a code to its email, a forgotten password to the password. */
+export const loginDepth = (): number =>
+  (login.step === 'code' ? 1 : 0) + (['email', 'code'].includes(login.step) && login.purpose === 'reset' ? 1 : 0);
+export function loginBack() {
+  if (login.step === 'code') loginStep('email');
+  else loginStep('password', 'login', 'login');
+}
 /** After a check-in, once: offer to keep the traces with an account. Only where the server can be reached, and
     never again on its own; the account page keeps the same offer for later. */
 export function offerKeep(): boolean {
